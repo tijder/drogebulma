@@ -22,9 +22,10 @@
       {{- end }}
     </div>
 
-    {{ $sorted := sort .Pages "Params.bestPct" "desc" }}
-    {{ $paginator := .Paginate $sorted }}
-    {{ partial "trophy/game-grid.html" (dict "pages" $paginator.Pages) }}
+    {{- /* Completion-sorted and paginated by the shared paginator.html. */}}
+    {{ $pages := .Pages }}
+    {{ with partial "paginator.html" . }}{{ $pages = .Pages }}{{ end }}
+    {{ partial "trophy/game-grid.html" (dict "pages" $pages) }}
     {{ partial "pagination.html" . }}
   </div>
 </section>

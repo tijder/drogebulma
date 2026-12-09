@@ -3,7 +3,7 @@ Shared trophies content-adapter body. Called from content/trophies/_content.gotm
 (per language) so the trophies section is generated once per content language. The
 context (.) is the content-adapter context: it exposes .Site and .AddPage.
 
-Reads site.Data.trophies (point it at the real export by renaming the data file),
+Reads hugo.Data.trophies (point it at the real export by renaming the data file),
 computes per-game aggregates, and adds one page per game in the current language.
 The page title is localized to .Site.Language.Lang; trophy/source name+description
 stay as raw language maps in params and are resolved at render time by the theme's

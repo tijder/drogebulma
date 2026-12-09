@@ -204,6 +204,18 @@ a.is-sr-only:focus {
   );
 }
 
+/* On a dark page the clamp flips: keep the accent light enough to read. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .section-icon,
+  :root:not([data-theme="light"]) .section-subtitle {
+    color: hsl(
+      var(--accent-h, var(--bulma-primary-h))
+      var(--accent-s, var(--bulma-primary-s))
+      max(var(--accent-l, var(--bulma-primary-l)), 65%)
+    );
+  }
+}
+
 /* ---------- Trophies ---------- */
 
 /* Game cards */
@@ -687,8 +699,11 @@ a.is-sr-only:focus {
   box-shadow: 0 1px 3px rgba(10, 10, 10, 0.2);
   backdrop-filter: blur(2px);
   font-weight: 600;
+  /* Fixed dark text: the overlay is always light (it sits on the map), so it must
+     not follow Bulma's dark-mode text colour. */
+  color: #363636;
 }
-.route-stats .icon-text { align-items: center; color: var(--bulma-text-strong, #363636); }
+.route-stats .icon-text { align-items: center; color: inherit; }
 .route-stats .icon { color: #cc0f35; }
 .route-attribution {
   position: absolute;
@@ -961,12 +976,31 @@ a.is-sr-only:focus {
     widows: 3;
   }
 
-  /* Links read as plain text on paper (the URLs are in the contact line / hidden
-     buttons), so don't tint or underline body links in the printout. */
-  a {
+  /* On the CV, links read as plain text on paper (the URLs are in the contact line /
+     hidden buttons), so don't tint or underline them. Scoped to the CV (body class
+     from baseof.html): in a printed article, links stay recognisable. */
+  .type-cv a {
     color: inherit !important;
     text-decoration: none !important;
   }
+}
+
+/* The date under a short links to the short's own page; keep it as quiet as the
+   plain date line it replaces, underlined only on hover/focus. */
+.short-permalink {
+  color: inherit;
+}
+.short-permalink:hover,
+.short-permalink:focus-visible {
+  text-decoration: underline;
+}
+
+/* Keyboard focus for the navbar controls (the burger <button> and the dropdown
+   triggers, which are focusable so their menus open on :focus-within). */
+.navbar-burger:focus-visible,
+.navbar-link:focus-visible {
+  outline: 2px solid var(--bulma-link);
+  outline-offset: -2px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -983,5 +1017,23 @@ a.is-sr-only:focus {
     align-self: flex-start;
     max-height: 100vh;
     overflow-y: auto;
+  }
+}
+
+/* Respect "reduce motion": no hover lift / transitions for users who asked for less
+   movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .trophy-inline .trophy:hover,
+  .trophy-inline-grid .trophy:hover,
+  .trophy-embed:hover {
+    transform: none;
   }
 }

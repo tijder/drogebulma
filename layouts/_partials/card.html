@@ -1,5 +1,22 @@
+{{- /*
+Renders a page as a vertical card (image on top). The whole card is clickable via the
+stretched-link pattern.
+
+Call with the page as context, or with a dict to set the heading level (the homepage
+passes 3, because its cards sit under an <h2> section heading):
+
+@context {page}  .      or
+@context {page}  page   The page to render.
+@context {int}   level  Heading level of the card title (default 2).
+
+@example: {{ partial "card.html" . }}
+@example: {{ partial "card.html" (dict "page" . "level" 3) }}
+*/ -}}
+{{- $page := . }}{{ $level := 2 }}
+{{- if reflect.IsMap . }}{{ $page = .page }}{{ $level = .level | default 2 }}{{ end }}
+{{- with $page }}
 <div class="card">
-  {{- if or (.Resources.GetMatch "*.{jpg,jpeg,png,webp}") .Params.image }}
+  {{- if partial "page-cover.html" . }}
   <div class="card-image">
     <figure class="image">
       {{ partial "page-image.html" (dict "page" . "fill" "600x400") }}
@@ -9,9 +26,10 @@
 
   <div class="card-content">
     <div class="content">
-      <h2 class="title is-5"><a class="stretched-link" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
+      {{ printf `<h%d class="title is-5">` $level | safeHTML }}<a class="stretched-link" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ printf `</h%d>` $level | safeHTML }}
       {{ partial "card-summary.html" . }}
     </div>
     {{ partial "card-meta.html" . }}
   </div>
 </div>
+{{- end }}

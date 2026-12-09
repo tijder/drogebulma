@@ -1,12 +1,29 @@
-{{- $hasImage := or (.Resources.GetMatch "*.{jpg,jpeg,png,webp}") .Params.image }}
-<div class="card">
+{{- /*
+Renders a page as a full-width row card (text left, image right). The whole card is
+clickable via the stretched-link pattern.
+
+Call with the page as context, or with a dict to set the heading level (the homepage
+passes 3, because its cards sit under an <h2> section heading):
+
+@context {page}  .      or
+@context {page}  page   The page to render.
+@context {int}   level  Heading level of the card title (default 2).
+
+@example: {{ partial "row-card.html" . }}
+@example: {{ partial "row-card.html" (dict "page" . "level" 3) }}
+*/ -}}
+{{- $page := . }}{{ $level := 2 }}
+{{- if reflect.IsMap . }}{{ $page = .page }}{{ $level = .level | default 2 }}{{ end }}
+{{- with $page }}
+{{- $hasImage := partial "page-cover.html" . }}
+<div class="card mb-5">
   <div class="fixed-grid has-12-cols">
     <div class="grid">
 
       <div class="cell {{ if $hasImage }}is-col-span-7{{ else }}is-col-span-12{{ end }}">
         <div class="card-content">
           <div class="content">
-            <h2 class="title is-5"><a class="stretched-link" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></h2>
+            {{ printf `<h%d class="title is-5">` $level | safeHTML }}<a class="stretched-link" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ printf `</h%d>` $level | safeHTML }}
             {{ partial "card-summary.html" . }}
           </div>
           {{ partial "card-meta.html" . }}
@@ -26,4 +43,4 @@
     </div>
   </div>
 </div>
-<br>
+{{- end }}

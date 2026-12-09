@@ -3,17 +3,19 @@
     <a class="navbar-item navbar-brand-item" href="{{ relLangURL "" }}">
       <span class="icon-text">
         <span class="icon has-text-primary">
-          <i class="iconoir-home"></i>
+          <i class="iconoir-home" aria-hidden="true"></i>
         </span>
         <span class="has-text-weight-bold">{{ site.Title }}</span>
       </span>
     </a>
-      <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navbarBasic">
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-      </a>
+    {{- /* A real <button>, so the mobile menu is keyboard-operable; main.js toggles
+           aria-expanded. */}}
+    <button class="navbar-burger" type="button" aria-label="{{ i18n "menuToggle" }}" aria-expanded="false" aria-controls="navbarBasic" data-target="navbarBasic">
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+    </button>
   </div>
 
 
@@ -24,9 +26,11 @@
     {{- if .IsTranslated }}
     <div class="navbar-end">
         <div class="navbar-item has-dropdown is-hoverable lang-switcher">
-          <a class="navbar-link" aria-label="{{ i18n "languages" }}">
+          {{- /* Focusable trigger: Bulma opens an is-hoverable dropdown on
+                 :focus-within too, so keyboard users can Tab into the options. */}}
+          <a class="navbar-link" role="button" tabindex="0" aria-haspopup="true" aria-label="{{ i18n "languages" }}: {{ site.Language.Label }}">
             <span class="icon-text">
-              <span class="icon has-text-grey"><i class="iconoir-globe"></i></span>
+              <span class="icon has-text-grey"><i class="iconoir-globe" aria-hidden="true"></i></span>
               <span class="lang-current">{{ site.Language.Label }}</span>
             </span>
           </a>
@@ -36,7 +40,7 @@
             {{- $isActive := eq .Language.Lang site.Language.Lang }}
             <a class="navbar-item lang-option{{ if $isActive }} is-active{{ end }}" href="{{ .RelPermalink }}" hreflang="{{ .Language.Lang }}" lang="{{ .Language.Lang }}"{{ if $isActive }} aria-current="true"{{ end }}>
               <span class="lang-name">{{ .Language.Label }}</span>
-              <span class="icon lang-check">{{ if $isActive }}<i class="iconoir-check"></i>{{ end }}</span>
+              <span class="icon lang-check">{{ if $isActive }}<i class="iconoir-check" aria-hidden="true"></i>{{ end }}</span>
             </a>
             {{- end }}
           </div>

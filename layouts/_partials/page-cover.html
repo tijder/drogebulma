@@ -1,0 +1,35 @@
+{{- /*
+Returns the cover/teaser image of a page — the single place that decides whether a page
+"has an image". Used by the cards, short.html, page.html, seo.html and page-image.html.
+
+Resolution order:
+  1. front matter `cover = false`      → no cover at all;
+  2. front matter `cover = "name.jpg"` → that bundled image (a miss warns and falls through);
+  3. a bundled raster image named `cover.*` or `featured.*`;
+  4. the first bundled raster image;
+  5. the `image` front-matter value (a URL).
+Steps 2–3 let a bundle that also holds body images, screenshots or a video poster say
+which one is the cover, instead of depending on file-name order.
+
+Returns a dict that is empty (falsy) when the page has no image, otherwise either
+  (dict "resource" <image resource>)   a bundled raster image, or
+  (dict "url" <string>)                the `image` front-matter value.
+
+@context {page} .
+@example: {{ with partial "page-cover.html" . }}…{{ end }}
+*/ -}}
+{{- $cover := dict }}
+{{- if ne .Params.cover false }}
+  {{- $res := false }}
+  {{- with .Params.cover }}
+    {{- $res = $.Resources.GetMatch (string .) }}
+    {{- if not $res }}{{ warnf "[cover] %q not found in the bundle of %s" . $.Path }}{{ end }}
+  {{- end }}
+  {{- $res = or $res (.Resources.GetMatch "{cover,featured}.{jpg,jpeg,png,webp}") (.Resources.GetMatch "*.{jpg,jpeg,png,webp}") }}
+  {{- with $res }}
+    {{- $cover = dict "resource" . }}
+  {{- else }}
+    {{- with .Params.image }}{{ $cover = dict "url" . }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- return $cover }}

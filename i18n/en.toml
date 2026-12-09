@@ -48,6 +48,12 @@ other = "Skip to content"
 [mainNavigation]
 other = "Main navigation"
 
+[menuToggle]
+other = "Toggle menu"
+
+[pageNumber]
+other = "Page {{ . }}"
+
 # --- Menu labels (matched to [[menus.main]] identifiers) ---
 [menu_shorts]
 other = "Shorts"
@@ -85,9 +91,6 @@ other = "Earned"
 
 [locked]
 other = "Locked"
-
-[completion]
-other = "Completion"
 
 [totalEarned]
 other = "Earned"
@@ -161,6 +164,9 @@ other = "Elevation gain"
 
 [routeDuration]
 other = "Duration"
+
+[routeDurationValue]
+other = "{{ . }} h"
 
 [mapAttribution]
 other = "Map data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"

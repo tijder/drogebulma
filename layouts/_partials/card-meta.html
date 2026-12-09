@@ -1,18 +1,21 @@
 {{- /*
 Renders the shared card metadata line: publication date, reading time and tags.
-Used by card.html and row-card.html so they stay in sync.
+Used by card.html and row-card.html so they stay in sync. The date is omitted for
+pages without one (instead of printing the zero date).
 
 @context {page} The page whose metadata to render.
 
 @example: {{ partial "card-meta.html" . }}
 */ -}}
 <div class="content is-small">
+  {{- if not .Date.IsZero }}
   <span class="icon-text">
-    <span class="icon"><i class="iconoir-calendar"></i></span>
-    <span>{{ .Date | time.Format ":date_medium" }}</span>
+    <span class="icon"><i class="iconoir-calendar" aria-hidden="true"></i></span>
+    <time datetime="{{ .Date | time.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time>
   </span>
+  {{- end }}
   <span class="icon-text">
-    <span class="icon"><i class="iconoir-clock"></i></span>
+    <span class="icon"><i class="iconoir-clock" aria-hidden="true"></i></span>
     <span>{{ i18n "readingTime" . }}</span>
   </span>
 </div>

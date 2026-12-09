@@ -2,6 +2,7 @@
 Clean teaser for overview cards: the page Description when set, otherwise a plain-text,
 truncated fallback derived from the auto-summary. Plainifying keeps rich shortcode/embed
 HTML (game embeds, trophy cards, images) out of the overview, so cards stay compact.
+`htmlUnescape` undoes plainify's entity-encoding, so "Fish & chips" isn't escaped twice.
 
 @context {page} .
 
@@ -10,5 +11,5 @@ HTML (game embeds, trophy cards, images) out of the overview, so cards stay comp
 {{- with .Description }}
 <p>{{ . }}</p>
 {{- else }}
-<p>{{ .Summary | plainify | strings.TrimSpace | truncate 240 }}</p>
+<p>{{ .Summary | plainify | htmlUnescape | strings.TrimSpace | truncate 240 }}</p>
 {{- end }}

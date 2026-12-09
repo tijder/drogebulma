@@ -1,16 +1,57 @@
-{{- /* Bulma first, then Iconoir, then main.css last so it can override them. */ -}}
-{{- with resources.Get "css/bulma.css" | fingerprint }}
-  <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
-{{- end }}
-{{- with resources.Get "css/iconoir.css" | fingerprint }}
-  <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
+{{- /*
+Stylesheets: Bulma first, then Iconoir, then main.css last so it can override them.
+
+Development (`hugo server`): plain, non-fingerprinted files. Production: fingerprinted
+with SRI integrity hashes; main.css and the icon subset are minified as well (the
+vendored bulma.css already is).
+
+Iconoir is shipped as a SUBSET: the vendored assets/css/iconoir.css holds every icon as
+a data-URI (~2.9 MB), so only the rules for the icons listed by head/icons.html are
+kept. `params.iconSubset = false` ships the full file instead.
+*/ -}}
+{{- $sheets := slice }}
+{{- with resources.Get "css/bulma.css" }}{{ $sheets = $sheets | append . }}{{ end }}
+{{- with resources.Get "css/iconoir.css" }}
+  {{- $iconoir := . }}
+  {{- if ne site.Params.iconSubset false }}
+    {{- $want := dict }}
+    {{- range partial "head/icons.html" . }}{{ $want = merge $want (dict . true) }}{{ end }}
+    {{- /* Split the file into "}"-terminated rules: keep every non-icon rule (licence
+           header + shared mask setup) and the `.iconoir-<name>::before` rules of the
+           wanted icons. (The SVG data-URIs contain no braces.) */ -}}
+    {{- $out := slice }}
+    {{- $found := dict }}
+    {{- range split .Content "}" }}
+      {{- $rule := strings.TrimSpace . }}
+      {{- if strings.HasPrefix $rule ".iconoir-" }}
+        {{- $name := index (split (strings.TrimPrefix ".iconoir-" $rule) "::") 0 }}
+        {{- if index $want $name }}
+          {{- $out = $out | append (printf "%s}" $rule) }}
+          {{- $found = merge $found (dict $name true) }}
+        {{- end }}
+      {{- else if $rule }}
+        {{- $out = $out | append (printf "%s}" $rule) }}
+      {{- end }}
+    {{- end }}
+    {{- range $name, $_ := $want }}
+      {{- if not (index $found $name) }}{{ warnf "[icons] unknown Iconoir icon %q (check head/icons.html, menu params and params.icons)" $name }}{{ end }}
+    {{- end }}
+    {{- if $found }}
+      {{- $iconoir = resources.FromString "css/iconoir.subset.css" (delimit $out "\n") }}
+      {{- if not hugo.IsDevelopment }}{{ $iconoir = $iconoir | minify }}{{ end }}
+    {{- end }}
+  {{- end }}
+  {{- $sheets = $sheets | append $iconoir }}
 {{- end }}
 {{- with resources.Get "css/main.css" }}
+  {{- if hugo.IsDevelopment }}{{ $sheets = $sheets | append . }}{{ else }}{{ $sheets = $sheets | append (. | minify) }}{{ end }}
+{{- end }}
+{{- range $sheets }}
   {{- if hugo.IsDevelopment }}
-    <link rel="stylesheet" href="{{ .RelPermalink }}">
+  <link rel="stylesheet" href="{{ .RelPermalink }}">
   {{- else }}
-    {{- with . | minify | fingerprint }}
-      <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
+    {{- with . | fingerprint }}
+  <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
     {{- end }}
   {{- end }}
 {{- end }}

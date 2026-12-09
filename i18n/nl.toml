@@ -48,6 +48,12 @@ other = "Naar de inhoud"
 [mainNavigation]
 other = "Hoofdnavigatie"
 
+[menuToggle]
+other = "Menu openen of sluiten"
+
+[pageNumber]
+other = "Pagina {{ . }}"
+
 # --- Menu labels (matched to [[menus.main]] identifiers) ---
 [menu_shorts]
 other = "Shorts"
@@ -85,9 +91,6 @@ other = "Behaald"
 
 [locked]
 other = "Vergrendeld"
-
-[completion]
-other = "Voltooid"
 
 [totalEarned]
 other = "Behaald"
@@ -161,6 +164,9 @@ other = "Hoogtewinst"
 
 [routeDuration]
 other = "Duur"
+
+[routeDurationValue]
+other = "{{ . }} u"
 
 [mapAttribution]
 other = "Kaartdata © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>-bijdragers"

@@ -39,7 +39,7 @@ when the site has no trophies, so non-trophy sites are unaffected.
         </span>
         <span class="trophy-strip-meta">
           <span class="trophy-strip-name">{{ $name }}</span>
-          <span class="is-size-7 has-text-grey">{{ .game }} &middot; {{ (time.AsTime .at).Format "2 Jan 2006" }}</span>
+          <span class="is-size-7 has-text-grey">{{ .game }} &middot; {{ time.AsTime .at | time.Format ":date_medium" }}</span>
         </span>
       </a>
       {{- end }}
@@ -59,13 +59,13 @@ when the site has no trophies, so non-trophy sites are unaffected.
     {{- $icons = first 12 (sort $icons "at" "desc") }}
     <a class="trophy-hero{{ if not .Params.header }} trophy-hero--noart{{ end }}" href="{{ .RelPermalink }}">
       {{- with .Params.header }}
-      {{ partial "trophy/image.html" (dict "platform" $g.Params.headerPlatform "id" $g.Params.headerId "kind" "header" "remote" . "alt" $g.Title "class" "trophy-hero-bg") }}
+      {{ partial "trophy/image.html" (dict "platform" $g.Params.headerPlatform "id" $g.Params.headerId "kind" "header" "remote" . "alt" "" "class" "trophy-hero-bg") }}
       {{- end }}
       <div class="trophy-hero-content">
         <div class="trophy-hero-info">
           <span class="tag is-success is-medium">100%</span>
           <span class="trophy-hero-title title is-4">{{ .Title }}</span>
-          {{- with .Params.lastEarnedAt }}<span class="trophy-hero-date">{{ (time.AsTime .).Format "2 Jan 2006" }}</span>{{ end }}
+          {{- with .Params.lastEarnedAt }}<span class="trophy-hero-date">{{ time.AsTime . | time.Format ":date_medium" }}</span>{{ end }}
         </div>
         <div class="trophy-hero-icons">
           {{- range $icons }}

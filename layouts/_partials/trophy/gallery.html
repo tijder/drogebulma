@@ -2,7 +2,10 @@
 "Gallery" (Galerij): gathers every page-resource across the site whose resource-level
 `params.game` matches this game's matchKey — both **images** (screenshots) and **videos**
 (clips) — and renders them together in one gallery on the game page, each linking back to
-the article that hosts it. Renders nothing when there are no tagged media.
+the article that hosts it. Renders nothing when there are no tagged media. The media
+come from the cached per-language reverse index (`trophy/ref-index.html`); `game` is
+matched case-insensitively. Raster images are cropped to a WebP thumbnail; an SVG (which
+Hugo cannot process) is shown as-is.
 
 Tag a resource in an article's front matter, e.g.:
   [[resources]]
@@ -19,45 +22,36 @@ Tag a resource in an article's front matter, e.g.:
 
 @example: {{ partial "trophy/gallery.html" . }}
 */ -}}
-{{- $key := .Params.matchKey }}
-{{- $items := slice }}
-{{- range site.RegularPages }}
-  {{- $page := . }}
-  {{- range .Resources.ByType "image" }}
-    {{- if eq (.Params.game | default "") $key }}
-    {{- $items = $items | append (dict "kind" "image" "res" . "page" $page) }}
-    {{- end }}
-  {{- end }}
-  {{- range .Resources.ByType "video" }}
-    {{- if eq (.Params.game | default "") $key }}
-    {{- $item := dict "kind" "video" "res" . "page" $page }}
-    {{- with .Params.poster }}{{ with $page.Resources.GetMatch . }}{{ $item = merge $item (dict "poster" .RelPermalink) }}{{ end }}{{ end }}
-    {{- $items = $items | append $item }}
-    {{- end }}
-  {{- end }}
-{{- end }}
-{{- with $items }}
+{{- $key := anchorize (.Params.matchKey | default "") }}
+{{- $index := partialCached "trophy/ref-index.html" "refs" site.Language.Lang }}
+{{- with where (where $index "key" $key) "kind" "in" (slice "image" "video") }}
 <div class="box trophy-gallery mt-5">
   <h2 class="title is-5">
     <span class="icon-text">
-      <span class="icon"><i class="iconoir-media-image"></i></span>
+      <span class="icon"><i class="iconoir-media-image" aria-hidden="true"></i></span>
       <span>{{ i18n "gallery" }}</span>
     </span>
   </h2>
   <div class="columns is-multiline">
     {{- range . }}
     {{- $r := .res }}
+    {{- $page := .page }}
     <div class="column is-one-third">
       {{- if eq .kind "video" }}
+      {{- $poster := "" }}
+      {{- with $r.Params.poster }}{{ with $page.Resources.GetMatch . }}{{ $poster = .RelPermalink }}{{ end }}{{ end }}
       <figure class="video-embed">
-        <video controls preload="metadata" playsinline{{ with .poster }} poster="{{ . }}"{{ end }}>
+        <video controls preload="metadata" playsinline{{ with $poster }} poster="{{ . }}"{{ end }}{{ with $r.Title }} aria-label="{{ . }}"{{ end }}>
           <source src="{{ $r.RelPermalink }}" type="{{ with $r.MediaType.Type }}{{ . }}{{ else }}video/mp4{{ end }}">
         </video>
       </figure>
       {{- else }}
-      {{- $thumb := $r.Fill "960x540 Center webp" }}
       {{- $alt := or $r.Title $.Title }}
-      {{- $img := printf `<img src=%q alt=%q width=%q height=%q loading="lazy" decoding="async">` $thumb.RelPermalink $alt (string $thumb.Width) (string $thumb.Height) }}
+      {{- $img := printf `<img src=%q alt=%q loading="lazy" decoding="async">` $r.RelPermalink $alt }}
+      {{- if in (slice "jpeg" "png" "webp" "gif" "tiff" "bmp") $r.MediaType.SubType }}
+        {{- $thumb := $r.Fill "960x540 Center webp" }}
+        {{- $img = printf `<img src=%q alt=%q width=%q height=%q loading="lazy" decoding="async">` $thumb.RelPermalink $alt (string $thumb.Width) (string $thumb.Height) }}
+      {{- end }}
       <figure class="image">
         {{ partial "lightbox.html" (dict "id" (printf "lb-gallery-%s" (anchorize $r.RelPermalink)) "inner" $img "class" "lightbox-block" "label" $alt) }}
       </figure>

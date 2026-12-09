@@ -1,7 +1,8 @@
 {{- /*
 Renders a game as a card: header art (Steam) or a title-banner fallback (PSN, no
 art), a completion badge over the art, platform tags, and the progress bar of the
-best-performing source. The whole card is clickable via the stretched-link pattern.
+best-performing source. The whole card is clickable via the stretched-link pattern. The art is decorative (alt=""): the title
+is visible text in the same card.
 
 @context {page} A generated trophies game page (see the content adapter).
 
@@ -9,14 +10,13 @@ best-performing source. The whole card is clickable via the stretched-link patte
 */ -}}
 {{- $p := . }}
 {{- $pct := $p.Params.bestPct | default 0 }}
-{{- $color := "is-danger" }}
-{{- if ge $pct 100 }}{{ $color = "is-success" }}{{ else if ge $pct 50 }}{{ $color = "is-warning" }}{{ end }}
+{{- $color := partial "trophy/pct-color.html" $pct }}
 <div class="card trophy-game-card">
   <div class="trophy-game-media">
     {{- with $p.Params.header }}
     <div class="card-image">
       <figure class="image is-2by1">
-        {{ partial "trophy/image.html" (dict "platform" $p.Params.headerPlatform "id" $p.Params.headerId "kind" "header" "remote" . "alt" $p.Title "class" "trophy-art") }}
+        {{ partial "trophy/image.html" (dict "platform" $p.Params.headerPlatform "id" $p.Params.headerId "kind" "header" "remote" . "alt" "" "class" "trophy-art") }}
       </figure>
     </div>
     {{- else }}
@@ -31,7 +31,7 @@ best-performing source. The whole card is clickable via the stretched-link patte
     <div class="tags">
       {{- range $p.Params.platforms }}
       <span class="tag is-dark trophy-platform-{{ . }}">
-        <span class="icon is-small"><i class="iconoir-{{ if eq . "psn" }}playstation-gamepad{{ else }}gamepad{{ end }}"></i></span>
+        <span class="icon is-small"><i class="{{ partial "trophy/platform-icon.html" . }}" aria-hidden="true"></i></span>
         <span>{{ i18n (printf "platform_%s" .) | default . }}</span>
       </span>
       {{- end }}

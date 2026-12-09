@@ -1,0 +1,57 @@
+{{- /*
+Returns the list of Iconoir icon names (without the `iconoir-` prefix) that end up in
+the subsetted icon stylesheet built by head/css.html. The full vendored iconoir.css is
+~2.9 MB (every icon as a data-URI), so only the icons actually used are shipped.
+
+Three sources are merged:
+  1. THEME ICONS below — every `iconoir-…` class used in the theme's own templates.
+     When you add an icon to a template, add its name here too (CI checks this via
+     .github/scripts/check-icons.sh).
+  2. Icons referenced from site config: every `[menus.*.params] icon` and every
+     `params.home.sections[].icon`.
+  3. `params.icons` — extra names for icons a site uses in its own content/layouts,
+     e.g. `icons = ["rocket", "iconoir-heart"]`.
+
+Set `params.iconSubset = false` to ship the complete icon set instead.
+
+@returns {slice} unique icon names
+@example: {{ $names := partial "head/icons.html" . }}
+*/ -}}
+{{- $names := slice
+  "arrow-right"
+  "bookmark"
+  "calendar"
+  "chat-bubble"
+  "check"
+  "check-circle"
+  "clock"
+  "gamepad"
+  "github"
+  "globe"
+  "home"
+  "light-bulb"
+  "linkedin"
+  "lock"
+  "mail"
+  "map-pin"
+  "medal"
+  "media-image"
+  "megaphone"
+  "path-arrow"
+  "phone"
+  "playstation-gamepad"
+  "printing-page"
+  "triangle-flag"
+  "trophy"
+}}
+{{- range site.Menus }}
+  {{- range . }}
+    {{- with .Params.icon }}{{ $names = $names | append . }}{{ end }}
+    {{- range .Children }}{{ with .Params.icon }}{{ $names = $names | append . }}{{ end }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- with site.Params.home }}{{ range .sections }}{{ with .icon }}{{ $names = $names | append . }}{{ end }}{{ end }}{{ end }}
+{{- with site.Params.icons }}{{ range . }}{{ $names = $names | append . }}{{ end }}{{ end }}
+{{- $clean := slice }}
+{{- range $names }}{{ $clean = $clean | append (strings.TrimPrefix "iconoir-" (string .)) }}{{ end }}
+{{- return (uniq $clean) }}

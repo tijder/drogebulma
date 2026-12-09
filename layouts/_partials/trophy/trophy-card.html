@@ -1,6 +1,7 @@
 {{- /*
 Renders a single trophy: icon (greyed when locked), name, description, type badge,
-earned date, and PSN rarity when present.
+earned date, and PSN rarity when present. The earned/locked state is also announced to
+screen readers via a visually-hidden label next to the status icon.
 
 @context {map}    trophy   A trophy object from the data (name, description, type, iconUrl, earned, earnedAt?, rarity?).
 @context {string} platform The owning source platform (for local image resolution).
@@ -17,9 +18,9 @@ earned date, and PSN rarity when present.
   <div class="trophy-icon">
     {{ partial "trophy/image.html" (dict "platform" .platform "id" .id "iconUrl" $t.iconUrl "remote" $t.iconUrl "alt" $name) }}
     {{- if $t.earned }}
-    <span class="trophy-mark icon has-text-success"><i class="iconoir-check-circle"></i></span>
+    <span class="trophy-mark icon has-text-success"><i class="iconoir-check-circle" aria-hidden="true"></i><span class="is-sr-only">{{ i18n "earned" }}</span></span>
     {{- else }}
-    <span class="trophy-mark icon has-text-grey"><i class="iconoir-lock"></i></span>
+    <span class="trophy-mark icon has-text-grey"><i class="iconoir-lock" aria-hidden="true"></i><span class="is-sr-only">{{ i18n "locked" }}</span></span>
     {{- end }}
   </div>
   <div class="trophy-body">
@@ -27,7 +28,7 @@ earned date, and PSN rarity when present.
     {{- with $desc }}<p class="trophy-desc is-size-7 has-text-grey">{{ . }}</p>{{ end }}
     <div class="trophy-meta">
       {{- if and $t.earned $t.earnedAt }}
-      <p class="trophy-earned is-size-7 has-text-success"><span class="icon is-small"><i class="iconoir-check-circle"></i></span><span>{{ i18n "earned" }} &middot; {{ (time.AsTime $t.earnedAt).Format "2 Jan 2006" }}</span></p>
+      <p class="trophy-earned is-size-7 has-text-success"><span class="icon is-small"><i class="iconoir-check-circle" aria-hidden="true"></i></span><span>{{ i18n "earned" }} &middot; {{ time.AsTime $t.earnedAt | time.Format ":date_medium" }}</span></p>
       {{- end }}
       {{- with $t.rarity }}<p class="is-size-7 has-text-grey-light">{{ i18n "rarityOfPlayers" . }}</p>{{ end }}
     </div>

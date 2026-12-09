@@ -3,6 +3,7 @@
 /exampleSite/public/
 **/resources/_gen/
 .hugo_build.lock
+/.hugo_cache/
 
 # Node (only if a consuming site installs deps here)
 node_modules/

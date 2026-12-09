@@ -14,7 +14,7 @@ are plain strings (not language maps).
   {{- range . }}
   <li class="cv-cert">
     <span class="icon-text">
-      <span class="icon has-text-warning"><i class="iconoir-medal"></i></span>
+      <span class="icon has-text-warning"><i class="iconoir-medal" aria-hidden="true"></i></span>
       <span>
         {{- if .url }}<a href="{{ .url }}" class="has-text-weight-semibold">{{ .name }}</a>
         {{- else }}<span class="has-text-weight-semibold">{{ .name }}</span>{{ end }}

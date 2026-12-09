@@ -1,0 +1,11 @@
+{{- /*
+Returns the Bulma colour class for a completion percentage: is-success at 100%,
+is-warning from 50%, is-danger below.
+
+@context {number} . The percentage (0–100).
+@example: {{ $color := partial "trophy/pct-color.html" $pct }}
+*/ -}}
+{{- $pct := . | default 0 }}
+{{- $color := "is-danger" }}
+{{- if ge $pct 100 }}{{ $color = "is-success" }}{{ else if ge $pct 50 }}{{ $color = "is-warning" }}{{ end }}
+{{- return $color }}

@@ -10,13 +10,15 @@ the focusable backdrop link closes via Enter.
 
 @context {string} id     Unique id within the page (becomes the :target fragment).
 @context {string} inner  Pre-rendered media HTML (<img>/<svg>) to make zoomable.
-@context {string} label  Optional aria-label for the open link (default i18n).
+@context {string} label  Optional description of the media; the open link is announced
+                         as "<enlargeImage>: <label>" (just the i18n text without it).
 @context {string} class  Optional extra class on the wrapper.
 
 @example: {{ partial "lightbox.html" (dict "id" "lb-1" "inner" $imgHTML) }}
 */ -}}
 {{- $id := .id -}}
-{{- $label := .label | default (i18n "enlargeImage") -}}
+{{- $label := i18n "enlargeImage" -}}
+{{- with .label }}{{ $label = printf "%s: %s" $label . }}{{ end -}}
 <span id="{{ $id }}" class="lightbox{{ with .class }} {{ . }}{{ end }}">
   <a class="lightbox-open" href="#{{ $id }}" aria-label="{{ $label }}">{{ .inner | safeHTML }}</a>
   <a class="lightbox-backdrop" href="#lightbox-closed" aria-label="{{ i18n "closeImage" }}"></a>

@@ -14,13 +14,12 @@ it lands inside a paragraph.
 */ -}}
 {{- $p := . }}
 {{- $pct := $p.Params.bestPct | default 0 }}
-{{- $color := "is-danger" }}
-{{- if ge $pct 100 }}{{ $color = "is-success" }}{{ else if ge $pct 50 }}{{ $color = "is-warning" }}{{ end }}
+{{- $color := partial "trophy/pct-color.html" $pct }}
 <div class="box trophy-embed">
   <article class="media">
     <figure class="media-left trophy-embed-media">
       {{- with $p.Params.header }}
-      {{ partial "trophy/image.html" (dict "platform" $p.Params.headerPlatform "id" $p.Params.headerId "kind" "header" "remote" . "alt" $p.Title "class" "trophy-art") }}
+      {{ partial "trophy/image.html" (dict "platform" $p.Params.headerPlatform "id" $p.Params.headerId "kind" "header" "remote" . "alt" "" "class" "trophy-art") }}
       {{- else }}
       <div class="trophy-header-fallback">
         <span class="title is-6 has-text-white">{{ $p.Title }}</span>
@@ -33,7 +32,7 @@ it lands inside a paragraph.
       <div class="tags mb-2">
         {{- range $p.Params.platforms }}
         <span class="tag is-dark trophy-platform-{{ . }}">
-          <span class="icon is-small"><i class="iconoir-{{ if eq . "psn" }}playstation-gamepad{{ else }}gamepad{{ end }}"></i></span>
+          <span class="icon is-small"><i class="{{ partial "trophy/platform-icon.html" . }}" aria-hidden="true"></i></span>
           <span>{{ i18n (printf "platform_%s" .) | default . }}</span>
         </span>
         {{- end }}

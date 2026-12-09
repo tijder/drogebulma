@@ -39,7 +39,7 @@ Renders a menu for the given menu ID.
     {{- $url := .URL }}
     {{- if .HasChildren }}
       <div class="navbar-item has-dropdown is-hoverable{{ if $icon }} has-accent{{ end }}"{{ if $icon }} style="{{ $accent }}"{{ end }}>
-        <a class="navbar-link{{ if $isActive }} is-active{{ end }}">
+        <a class="navbar-link{{ if $isActive }} is-active{{ end }}" role="button" tabindex="0" aria-haspopup="true">
           {{- partial "inline/menu/label.html" (dict "name" $name "icon" $icon "color" $color) -}}
         </a>
         <div class="navbar-dropdown">
@@ -62,7 +62,7 @@ Renders a menu for the given menu ID.
 {{- define "_partials/inline/menu/label.html" }}
   {{- if .icon -}}
     <span class="icon-text">
-      <span class="icon has-text-{{ .color }}"><i class="{{ .icon }}"></i></span>
+      <span class="icon has-text-{{ .color }}"><i class="{{ .icon }}" aria-hidden="true"></i></span>
       <span>{{ .name }}</span>
     </span>
   {{- else -}}

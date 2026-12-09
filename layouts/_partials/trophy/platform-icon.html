@@ -1,0 +1,7 @@
+{{- /*
+Returns the Iconoir class for a trophy platform.
+
+@context {string} . The platform ("psn"|"steam"|…).
+@example: <i class="{{ partial "trophy/platform-icon.html" $s.platform }}"></i>
+*/ -}}
+{{- return (cond (eq . "psn") "iconoir-playstation-gamepad" "iconoir-gamepad") }}

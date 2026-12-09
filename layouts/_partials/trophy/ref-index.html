@@ -1,0 +1,55 @@
+{{- /*
+Reverse index of everything that references a trophies game, built in ONE pass over the
+current language's regular pages and cached per language. The game page partials
+(backlinks, related-shorts, gallery) look their game up here instead of each scanning
+the whole site again.
+
+A page references a game when
+  - its `games` front-matter array names the game's matchKey, or
+  - its rendered content links to the game page (a {{< game >}} / {{< trophy >}}
+    shortcode or a manual link), or
+  - one of its image/video resources sets `params.game` to the matchKey.
+Keys are compared after `anchorize`, so matching is case-insensitive ("Shadow Realm"
+== "shadow realm") — the same rule the shortcodes and related-games.html use.
+
+Returns a slice of entries, each a dict with
+  key   the anchorized matchKey
+  kind  "page" (post/project/…), "short", "image" or "video"
+  page  the referencing page
+  res   the media resource (image/video entries only)
+
+Always call it cached, keyed on the language:
+@example: {{ $refs := partialCached "trophy/ref-index.html" "refs" site.Language.Lang }}
+*/ -}}
+{{- $entries := slice }}
+{{- /* URL → key for every game page of this language, to recognise inline links. */ -}}
+{{- $urls := dict }}
+{{- $games := where site.RegularPages "Section" "trophies" }}
+{{- range $g := $games }}
+  {{- with $g.Params.matchKey }}
+    {{- $urls = merge $urls (dict $g.RelPermalink (anchorize .) $g.Permalink (anchorize .)) }}
+  {{- end }}
+{{- end }}
+{{- if $games }}
+{{- range where site.RegularPages "Section" "ne" "trophies" }}
+  {{- $page := . }}
+  {{- $keys := slice }}
+  {{- with .Params.games }}
+    {{- range (cond (reflect.IsSlice .) . (slice .)) }}{{ $keys = $keys | append (anchorize (string .)) }}{{ end }}
+  {{- end }}
+  {{- range findRE `href="[^"#]+` .Content }}
+    {{- with index $urls (strings.TrimPrefix `href="` . | htmlUnescape) }}{{ $keys = $keys | append . }}{{ end }}
+  {{- end }}
+  {{- $kind := cond (eq .Section "shorts") "short" "page" }}
+  {{- range uniq $keys }}
+    {{- $entries = $entries | append (dict "key" . "kind" $kind "page" $page) }}
+  {{- end }}
+  {{- range $r := .Resources.ByType "image" }}
+    {{- with $r.Params.game }}{{ $entries = $entries | append (dict "key" (anchorize (string .)) "kind" "image" "page" $page "res" $r) }}{{ end }}
+  {{- end }}
+  {{- range $r := .Resources.ByType "video" }}
+    {{- with $r.Params.game }}{{ $entries = $entries | append (dict "key" (anchorize (string .)) "kind" "video" "page" $page "res" $r) }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- return $entries }}

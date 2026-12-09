@@ -12,7 +12,11 @@ French. Bulma and Iconoir are **vendored** (committed CSS, no npm dependency).
 - **Responsive images** through Hugo's asset pipeline (cropped WebP, 1x/2x `srcset`,
   intrinsic dimensions to avoid layout shift).
 - **SEO**: per-page meta, canonical, Open Graph / Twitter Cards and JSON-LD.
-- **Section-driven homepage** (shorts / news / projects) plus auto table of contents.
+- **Section-driven homepage** (shorts / news / projects by default, configurable via
+  `[[params.home.sections]]`) plus auto table of contents.
+- **Lean assets**: Iconoir is shipped as a subset — only the icons the theme and your
+  menus use (~35 kB instead of 2.9 MB). Icons you use in your own content go in
+  `params.icons = ["rocket", …]`; `params.iconSubset = false` ships the full set.
 - **No-JS extras**: a pure-CSS lightbox, native HTML5 `{{</* video */>}}` embeds, and
   static **GPX route maps** rendered at build time from OpenStreetMap tiles.
 - **Trophies**: a data-driven PSN/Steam trophy showcase with backlinks and galleries.

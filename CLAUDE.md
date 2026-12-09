@@ -8,13 +8,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- `hugo server -D` — local dev server with drafts. Sets `hugo.IsDevelopment`, which switches the asset pipeline to unminified, non-fingerprinted output with JS sourcemaps (see `layouts/_partials/head/css.html` and `head/js.html`).
-- `hugo` — production build: CSS is minified + fingerprinted with SRI integrity hashes; JS is built/minified via `js.Build`.
+- `hugo server -D` — local dev server with drafts. Sets `hugo.IsDevelopment`, which switches the asset pipeline to unminified, non-fingerprinted output (all three stylesheets and the JS) with JS sourcemaps (see `layouts/_partials/head/css.html` and `head/js.html`).
+- `hugo` — production build: CSS is fingerprinted with SRI integrity hashes (`main.css` and the icon subset are minified too; the vendored `bulma.css` already is); JS is built/minified via `js.Build` and loaded with `defer`.
 - Bulma and Iconoir are **vendored** as committed files in `assets/css/` (`bulma.css`, `iconoir.css`); there is no npm dependency. To upgrade Bulma, replace `assets/css/bulma.css` with a newer release.
+- **Iconoir is shipped as a subset.** The vendored `iconoir.css` holds every icon as a data-URI (~2.9 MB), so `head/css.html` keeps only the rules for the icons returned by `_partials/head/icons.html` (~35 kB): the theme's own icons (a literal list in that partial), every `[menus.*.params] icon`, every `params.home.sections[].icon`, and the site's `params.icons` extras. **When a template gains a new `iconoir-…` class, add the name to the list in `head/icons.html`** — otherwise the icon is silently missing. `.github/scripts/check-icons.sh` verifies this (run it from the repo root; CI runs it on every PR), and the build `warnf`s on a listed name that doesn't exist. `params.iconSubset = false` ships the full file.
 
 - `cd exampleSite && hugo server` — runs the bundled demo site (`exampleSite/`) against the theme. This works because `exampleSite/themes/drogebulma` is a committed symlink to the repo root (`../..`), so Hugo resolves `theme = "drogebulma"` to this repo. (Equivalent without the symlink: `hugo server --themesDir ../..`.) Use this to preview/verify theme changes without a separate parent site.
 
-There are no tests, linters, or build scripts in this theme.
+There are no unit tests or linters. CI (`.github/workflows/ci.yml`, on pull requests) runs the icon-list check and builds the exampleSite, failing on any Hugo warning (a failed OSM tile fetch is tolerated); `gh-pages.yml` deploys the demo on pushes to `main`. Both keep Hugo's cache dir (`HUGO_CACHEDIR`) in `actions/cache`, so the OSM map tiles are not re-fetched on every run. Locally: `cd exampleSite && hugo --printPathWarnings --printUnusedTemplates` must stay warning-free.
 
 ## exampleSite
 
@@ -24,41 +25,44 @@ There are no tests, linters, or build scripts in this theme.
 
 Uses Hugo's modern (v0.146+) layout convention: templates live flat under `layouts/` (e.g. `baseof.html`, `page.html`, `section.html`) with partials in `layouts/_partials/` — there is **no `_default/` directory**. Minimum Hugo: **v0.158+** — the theme uses `.Language.Lang`/`.Direction`/`.Label` (the pre-0.158 `LanguageCode`/`LanguageDirection`/`LanguageName` accessors are deprecated).
 
-- `baseof.html` is the shell. It defines the two-column Bulma layout (`aside.menu` + `main`), renders a skip-to-content link, and auto-renders a table of contents in the sidebar whenever the page has headings (`.Fragments.Headings`); it emits Hugo's `.TableOfContents` directly (do **not** re-wrap it in `<ul>` — that produces invalid nesting). Page templates fill the `{{ block "main" }}`.
-- `head.html` pulls in `seo.html` (per-page, **not** cached) plus `head/css.html` + `head/js.html` (both `partialCached`). `seo.html` renders description, canonical, generator, hreflang alternates, RSS link, and Open Graph / Twitter Card tags — Hugo's deprecated `_internal/opengraph.html` etc. are intentionally **not** used. Edit asset loading/fingerprinting in `head/css.html` / `head/js.html`, not in individual templates.
+- `baseof.html` is the shell. It sets `<body class="kind-<Kind> type-<Type>">` (a CSS hook, e.g. `.type-cv` scopes the CV print rules), defines the two-column Bulma layout (`aside.menu` + `main`), renders a skip-to-content link, and auto-renders a table of contents in the sidebar whenever the page has headings (`.Fragments.Headings`); it emits Hugo's `.TableOfContents` directly (do **not** re-wrap it in `<ul>` — that produces invalid nesting). Page templates fill the `{{ block "main" }}`.
+- `head.html` pulls in `seo.html` (per-page, **not** cached) plus `head/css.html` + `head/js.html` (both `partialCached`). `seo.html` renders description, canonical, generator, hreflang alternates (plus `x-default` → the default-language version), RSS link, and Open Graph / Twitter Card tags — Hugo's deprecated `_internal/opengraph.html` etc. are intentionally **not** used. Pager pages (`/page/2/`) are self-canonical and get "– Pagina N" (`i18n "pageNumber"`) in their `<title>`. The 404 page (`.Kind "404"`) gets a translated title (`i18n "notFoundTitle"`) and `noindex`. Every page advertises an RSS feed: a list page its own, any other page the site feed. `og:locale` uses the per-language `languages.<lang>.params.ogLocale` (`nl_NL`), falling back to the language code. Site-relative image params (`/share.png`) go through `strings.TrimPrefix "/" | absURL` so they survive subpath deployments (plain `absURL` on a leading-slash path drops the subpath). Edit asset loading/fingerprinting in `head/css.html` / `head/js.html`, not in individual templates.
 
 ### Section-driven homepage
 
-`home.html` is hardcoded to three content sections by name and renders each with a different partial:
+`home.html` loops over a list of section definitions and renders one block per entry (skipping sections without pages). The built-in defaults:
 
-| Section    | Partial            | Layout                |
-|------------|--------------------|-----------------------|
-| `shorts`   | `short.html`       | card grid (max 3 on home) |
-| `posts`    | `row-card.html`    | full-width rows ("Nieuws") |
-| `projects` | `card.html`        | card grid ("Projecten") |
+| Section    | `layout` | Partial         | Limit | Look                       |
+|------------|----------|-----------------|-------|----------------------------|
+| `shorts`   | `shorts` | `short.html`    | 3     | card grid                  |
+| `posts`    | `rows`   | `row-card.html` | 5     | full-width rows ("Nieuws") |
+| `projects` | `cards`  | `card.html`     | 6     | card grid ("Projecten")    |
 
-When adding content sections or renaming these, update `home.html` accordingly. `layouts/shorts/section.html` overrides the default section list view for the `shorts` section to use the card-grid + `short.html` layout instead of `row-card.html`.
+A site replaces the whole list with `[[params.home.sections]]` tables (keys: `section`, `layout`, `limit` — `0` = all —, `color`, `icon`, `title`/`subtitle` — an i18n key or literal text); see the commented example in `exampleSite/hugo.toml`. The section header's "read more" button links to the full section. Homepage cards are rendered with heading level 3 (they sit under the `<h2>` section header). `layouts/shorts/section.html` overrides the default section list view for the `shorts` section to use the card-grid + `short.html` layout instead of `row-card.html`.
 
 ### Card partials
 
-`card.html` and `row-card.html` both check for a page image (`GetMatch "*.{jpg,jpeg,png,webp}"`, falling back to `.Params.image`) to decide whether to render the image block, then delegate the actual `<img>` to **`page-image.html`**, the date/reading-time/tags line to **`card-meta.html`**, and the teaser text to **`card-summary.html`**. Keep card changes in those shared partials rather than duplicating them.
+`card.html` and `row-card.html` both ask **`page-cover.html`** whether the page has an image — the single place that decides this. Resolution order: front matter `cover = false` (no cover at all) → `cover = "name.jpg"` (that bundled image; a miss `warnf`s) → a bundled `cover.*`/`featured.*` → the first bundled `*.{jpg,jpeg,png,webp}` → `.Params.image`. The explicit steps exist because a bundle may also hold body images, gallery screenshots or a video poster, and "first file" would otherwise pick one of those. It returns `dict "resource" …`, `dict "url" …` or an empty/falsy dict; also used by `short.html`, `page.html`, `seo.html`, `page-image.html` and the trophy backlinks). Template gotcha met here: `default` treats a boolean `false` as *set*, so chain optional lookups with `or`, not `false | default …`. They take either the page as context or `(dict "page" . "level" 3)` to set the title's heading level (default `<h2>`). They then delegate the actual `<img>` to **`page-image.html`**, the date/reading-time/tags line to **`card-meta.html`**, and the teaser text to **`card-summary.html`**. Keep card changes in those shared partials rather than duplicating them.
 
-- `page-image.html` (`dict "page" . "fill" "600x400" "sizes" ...`) processes a bundled image resource through Hugo's pipeline (cropped via `Fill`, converted to WebP, 1x/2x `srcset`, intrinsic `width`/`height` to avoid CLS, `loading="lazy"`). It falls back to the `.Params.image` URL (rendered as-is) and outputs nothing when neither exists.
-- `card-meta.html` renders date, reading time (`i18n "readingTime"`), and `tags`.
-- `card-summary.html` renders the card teaser: the page `Description` when set, else a `plainify`d + truncated `.Summary`. Plainifying deliberately keeps rich shortcode/embed HTML (game embeds, trophy cards) out of overview cards so they stay compact.
+- `page-image.html` (`dict "page" . "fill" "600x400" "sizes" ...`) processes a bundled image resource through Hugo's pipeline (cropped via `Fill`, converted to WebP, 1x/2x `srcset`, intrinsic `width`/`height` to avoid CLS, `loading="lazy"`). Pass `"eager" true` for the one above-the-fold LCP image (the cover in `page.html`): it then gets `fetchpriority="high"` instead of lazy loading. It falls back to the `.Params.image` URL (rendered as-is) and outputs nothing when neither exists.
+- `card-meta.html` renders date, reading time (`i18n "readingTime"`), and `tags`. Dates are always guarded with `if not .Date.IsZero` (**not** `with .Date` — a `time.Time` is always truthy) so date-less pages don't print "1 januari 0001"; the same guard is used in `page.html`, `short.html`, the trophy backlinks and the JSON-LD.
+- `card-summary.html` renders the card teaser: the page `Description` when set, else a `plainify | htmlUnescape`d + truncated `.Summary` (the unescape prevents double-escaped entities). Plainifying deliberately keeps rich shortcode/embed HTML (game embeds, trophy cards) out of overview cards so they stay compact.
 
 ## Conventions
 
-- **UI strings are translated via `i18n`** — keys live in `i18n/nl.toml`, `i18n/en.toml` and `i18n/fr.toml` (`tableOfContents`, `shortsTitle`, `newsTitle`, `projectsTitle`, `readingTime`, `previous`/`next`, `pagination`, `languages`, `allRightsReserved`, `skipToContent`, `mainNavigation`). Add new UI text as an i18n key in **every** language file, never inline. Menu entry labels are translatable via `T .Identifier` (see `_partials/menu.html`); the demo gives each `[[menus.main]]` entry an `identifier` (`menu_shorts`/`menu_news`/`menu_projects`/`menu_trophies`) with a matching key per language. The header renders a language switcher from `.AllTranslations`, shown only when `.IsTranslated`.
-- Pagination uses the shared `_partials/pagination.html` (Bulma component, translated labels, disabled end states, `rel="prev"/"next"`) — used by `section.html` and `shorts/section.html`.
+- **UI strings are translated via `i18n`** — keys live in `i18n/nl.toml`, `i18n/en.toml` and `i18n/fr.toml` (`tableOfContents`, `shortsTitle`, `newsTitle`, `projectsTitle`, `readingTime`, `previous`/`next`, `pagination`, `languages`, `allRightsReserved`, `skipToContent`, `mainNavigation`, `menuToggle`, `pageNumber`). Add new UI text as an i18n key in **every** language file, never inline. Menu entry labels are translatable via `T .Identifier` (see `_partials/menu.html`); the demo gives each `[[menus.main]]` entry an `identifier` (`menu_shorts`/`menu_news`/`menu_projects`/`menu_trophies`) with a matching key per language. The header renders a language switcher from `.AllTranslations`, shown only when `.IsTranslated`.
+- **Pagination**: `_partials/paginator.html` is the **one place a paginator is built** — it returns the page's paginator (or `false`). `head.html`/`seo.html` need it before the page template runs (title + canonical), and Hugo keeps whichever paginator is created first, so templates must **never call `.Paginate`/`.Paginator` themselves**: use `{{ with partial "paginator.html" . }}{{ .Pages }}…` and add any custom collection/sort as a case in that partial (the trophies section and the `platforms`/`trophytypes` terms are sorted by `bestPct` there). All `section` and `term` pages are paginated (`section.html`, `term.html`, `shorts/section.html`, the trophies list + filter pages); a site layout that lists everything itself opts out with front matter/cascade `paginate = false`. `_partials/pagination.html` renders the controls (Bulma component, translated labels, `rel="prev"/"next"`; the disabled end states are `<span class="… is-disabled" aria-disabled="true">`, not links).
 - Tags/taxonomy terms render as Bulma buttons/tags; `_partials/terms.html` is the reusable renderer (`{{ partial "terms.html" (dict "taxonomy" "tags" "page" .) }}`).
-- `assets/css/main.css` is empty by default — custom styling goes here, and is loaded **after** `bulma.css`/`iconoir.css` so it can override them.
-- The navbar burger toggle lives in `assets/js/main.js` (no inline `<script>` in templates).
+- `assets/css/main.css` holds the theme's custom styling and is loaded **after** `bulma.css`/`iconoir.css` so it can override them. **Bulma 1.x switches to dark mode automatically** (`prefers-color-scheme`): use Bulma's CSS variables for colours, and when a rule needs a fixed background give it a fixed text colour too (and vice versa). Motion is switched off under `prefers-reduced-motion: reduce`.
+- **Dates shown to visitors go through `time.Format`** (`":date_medium"`/`":date_long"`), which localizes month names — never Go's `.Format` on a `time.Time` (always English). `.Format` is fine for machine-readable values (`datetime=`, JSON-LD).
+- The navbar burger toggle lives in `assets/js/main.js` (no inline `<script>` in templates). The burger is a real `<button>` (`aria-controls`, `aria-expanded`, `aria-label` = `i18n "menuToggle"`) so it is keyboard-operable. Dropdown triggers (language switcher, menu entries with children) are `<a role="button" tabindex="0" aria-haspopup="true">`: Bulma opens an `is-hoverable` dropdown on `:focus-within`, so they only need to be focusable. Decorative icon `<i>`s carry `aria-hidden="true"`.
 - Cards use the **stretched-link** pattern: only the title is an `<a class="stretched-link">`, and a CSS `::after` in `main.css` makes the whole card clickable — keeps the accessible link text short while preserving whole-card click UX.
 - `menu.html` sets `is-active`/`aria-current` from `IsMenuCurrent`/`HasMenuCurrent`, not hardcoded. The header is a **light** navbar (`.main-navbar`, bulma.io-style): each `[[menus.main]]` entry may set `[menus.main.params]` `icon` (an Iconoir class) and `color` (a Bulma colour: `primary`/`link`/`danger`/`warning`/…); `menu.html` then renders a coloured `icon-text` label and an `--item-accent` custom property that `main.css` uses for the active/hover underline (desktop). Entries without `icon` fall back to a plain text label. The demo colours each item to match its homepage section accent (shorts=primary, news=link, projects=danger, trophies=warning).
-- `seo.html` also emits JSON-LD (`Article` on single pages, `WebSite` elsewhere).
+- `seo.html` also emits JSON-LD: `ProfilePage` (+ `Person` main entity) for the CV, `WebPage` for generated trophies game pages, `Article` on other single pages, `WebSite` elsewhere.
 - `404.html` and `layouts/robots.txt` exist. The robots template only renders when the parent site sets `enableRobotsTXT = true`; it disallows everything in non-production builds and links the sitemap.
 - `page.html` shows a cover image (via `page-image.html`), reading time, and previous/next-in-section links.
+- `footer.html` provides the `<footer>` landmark itself — `baseof.html` must not wrap it in another `<footer>`.
+- In `short.html` the date line is a link to the short's own page (`.short-permalink`, the social-card timestamp pattern).
 - The TOC `aside` is only rendered when the page has headings; `main` widens to `is-12` otherwise.
 - `archetypes/shorts.md` scaffolds the per-page author override fields.
 
@@ -70,17 +74,26 @@ the wrapper's `id` becomes the URL fragment, so clicking the media (`<a href="#i
 makes `.lightbox:target` cover the viewport; the backdrop close link points at
 `#lightbox-closed` (an id that matches no element) so the overlay un-targets **without
 scrolling** the page. Any click while open closes it (the focusable backdrop link sits
-on top). There is no Escape-to-close (that needs JS). CSS lives in `main.css`
+on top). Escape-to-close is a progressive enhancement in `assets/js/main.js` (it navigates to the same `#lightbox-closed` fragment); without JS a click still closes. The optional `label` describes the media — the open link is announced as "<enlargeImage>: <label>". CSS lives in `main.css`
 (`.lightbox`, `.lightbox-open`, `.lightbox-backdrop`, `.lightbox-route`); i18n keys
 (nl/en/fr): `enlargeImage`, `closeImage`. Pass `dict "id" <unique-per-page> "inner"
-<rendered media HTML> "class" <opt> "label" <aria>`. Wired into: **body images** via the
-markdown render hook `layouts/_markup/render-image.html` (id `lb-<Ordinal>`; resolves
-bundle resources for intrinsic `width`/`height`), the **cover image** in `page.html` (id
+<rendered media HTML> "class" <opt> "label" <aria>`. Ids must be unique **per rendered
+page, including list pages that render several pages' content** (the shorts overview),
+so content-level ids are page-scoped. Wired into: **body images** via the
+markdown render hook `layouts/_markup/render-image.html` (id `lb-<anchorized page
+RelPermalink>-<Ordinal>`), the **cover image** in `page.html` (id
 `lb-cover`), the **short photo** in `short.html` (id `lb-short-<anchorized RelPermalink>`),
-the **route map** SVG in `route/map.html` (id `lb-route-<anchorized src>`), and
+the **route map** SVG in `route/map.html` (id `lb-route-<anchorized page
+RelPermalink>-<anchorized src>`), and
 **gallery screenshots** in `trophy/gallery.html` (id `lb-gallery-<anchorized resource
 permalink>`). Card
 thumbnails are intentionally **not** wrapped — clicking a card navigates to the page.
+
+**Body images go through the image pipeline** in that render hook: a bundled raster
+image (jpg/png/webp) is converted to WebP with a `srcset` of up to three widths
+(640/1280/1920, never upscaled), while `width`/`height` stay the original's (same display
+size, no CLS). GIF (may be animated), SVG and remote URLs are emitted untouched (and
+`.Width`/`.Height` are never called on an SVG — that fails the build).
 
 The wrapper is `display:inline-block` by default (good for inline prose images). Media
 that sits in a full-width `<figure>` (cover, short photo, route map) must pass
@@ -102,6 +115,10 @@ The theme reads these (all optional) from the parent site's config:
 | `params.image` | `seo.html` | Fallback social-share image |
 | `params.twitter` | `seo.html` | `twitter:site` handle |
 | `params.themeColor` | `head.html` | `<meta name="theme-color">` |
+| `params.icons` | `head/icons.html` | Extra Iconoir names to include in the icon subset |
+| `params.iconSubset` | `head/css.html` | `false` ships the full Iconoir set instead of the subset |
+| `params.home.sections` | `home.html` | Replaces the default homepage sections (see above) |
+| `languages.<lang>.params.ogLocale` | `seo.html` | Open Graph locale with region (`nl_NL`); defaults to the language code |
 | `params.author.{name,handle,avatar}` | `short.html` | Author identity for shorts |
 | `copyright` (site-level) | `footer.html` | Footer text (markdownified); falls back to `© <year> <Title>. <allRightsReserved>` |
 
@@ -114,7 +131,7 @@ from the current page bundle as a **native, no-JS HTML5 `<video>` player** (the 
 counterpart of body images). `_shortcodes/video.html` resolves the bundle resource via
 `src=` (so the file goes through Hugo and gets a permalink), reading its `MediaType.Type`
 for the `<source type>`; it falls back to using `src` verbatim as a URL when no resource
-matches (external/remote MP4), and `warnf`s when `src` is missing. Optional named params:
+matches (external/remote MP4), and `warnf`s when `src` is missing. The `caption` doubles as the player's `aria-label`. Optional named params:
 `poster` (a still image — resource or URL — shown before playback), `caption`
 (`<figcaption>`), and the booleans `loop`, `autoplay` (implies `muted`) and `muted`.
 When `src` is a bundle resource, `caption` and `poster` **default to the resource's
@@ -136,19 +153,25 @@ the current page bundle, with a distance/elevation/duration stats line.
 
 Pipeline (all in Hugo templates):
 - `_shortcodes/route.html` resolves the bundle resource (positional arg or `src=`) and
-  calls `_partials/route/map.html`. It `warnf`s when the file/track is missing.
+  calls `_partials/route/map.html`. It `warnf`s when the file/track is missing; a GPX
+  without a usable `<trk>` (waypoints or `<rte>` only, empty segments) is skipped with a
+  warning rather than failing the build.
 - `route/map.html` parses the GPX (XML) with `transform.Unmarshal`, projects each
   trackpoint to **Web Mercator** unit fractions, picks the largest integer zoom whose
-  (padded) bounding box fits the target `width`×`height`, fetches the covering
-  **OpenStreetMap raster tiles** via `resources.GetRemote` (Hugo caches these, so
+  (padded) bounding box fits `width`×`height`, takes a **fixed `width`×`height` window
+  centred on the track** (whole-pixel origin, so tiles don't show seams), fetches the
+  **OpenStreetMap raster tiles** covering that window via `resources.GetRemote` (Hugo caches these, so
   rebuilds do no network), and emits **one inline `<svg>`**: tiles as an `<image>`
   grid with the route as two stacked `<polyline>`s (white casing + coloured line) plus
-  green start / red end `<circle>` markers. Tile fetch is wrapped in `try` — if a tile
+  green start / red end `<circle>` markers. The `viewBox` is always `0 0 width height`,
+  so every map has the same aspect ratio and the route sits in the middle. Tile fetch is wrapped in `try` — if a tile
   can't be fetched (e.g. an offline build) it's skipped and the CSS background shows, so
   the route still renders. The drawn polyline is downsampled to `maxPoints`.
 - `route/stats.html` computes distance (haversine sum, km), elevation gain (sum of
   positive `<ele>` deltas, m) and duration (last−first `<time>`, `h:mm`) from the
-  trackpoints; each value is dropped when its source data is absent.
+  trackpoints; each value is dropped when its source data is absent. The stats overlay
+  is always light (it sits on the map), so its text colour is fixed — it must not
+  follow Bulma's dark-mode text colour. Each value has a visually-hidden label.
 
 **GPX parse shape** (Hugo's XML unmarshal): element attributes are prefixed with `-`
 (so `index $pt "-lat"`, `"-lon"`); `<ele>`/`<time>` are direct children; **all values
@@ -171,7 +194,8 @@ sites should point `tileURL` at their own/provider tiles. **OSM also serves a 40
 valid contact** — the default UA resolves to `localhost` in dev, which OSM rejects, so
 set `params.route.userAgent` to your app name + a real email/URL for production. An
 existing block is IP-level and clears on its own once the offending requests stop. i18n keys (nl/en/fr):
-`routeMap`, `routeDistance`, `routeElevation`, `routeDuration`, `mapAttribution`. CSS
+`routeMap`, `routeDistance`, `routeElevation`, `routeDuration`, `routeDurationValue`
+(the formatted duration incl. its unit suffix, e.g. "1:30 u" / "1:30 h"), `mapAttribution`. CSS
 lives in `main.css` (`.route-map`, `.route-stats`, `.route-attribution`). Demo:
 `exampleSite/content/posts/rondje-amsterdam/` (a fake `track.gpx` + nl/en posts).
 
@@ -189,10 +213,15 @@ rendering**; the consuming site supplies the data + one content adapter + config
   reuse the game grid). *(Single pages use `page.html`, not `single.html`, per the
   modern convention.)*
 - Partials in `layouts/_partials/trophy/`: `game-grid`, `game-card` (header art or a
-  title-banner fallback when a source has no art, e.g. PSN), `progress` (Bulma bar,
-  coloured by completion), `trophy-card` (icon greyed when locked, type badge, earned
-  date, PSN rarity), `type-badge`, `stats` (dashboard aggregated from the generated
-  pages' params — never re-reads the raw data), `image`, and `home-bar` (homepage
+  title-banner fallback when a source has no art, e.g. PSN; header art is decorative,
+  `alt=""`, because the title is visible text next to it), `progress` (Bulma bar,
+  coloured by completion; `max` is clamped to ≥ 1 so a source without trophies stays
+  valid HTML), `trophy-card` (icon greyed when locked + a visually-hidden
+  `earned`/`locked` label, type badge, earned date, PSN rarity), `type-badge`, `stats`
+  (dashboard aggregated from the generated pages' params — never re-reads the raw data;
+  platforms and types are derived from the `platformTotal`/`typeTotal` params, so a new
+  platform in the export appears automatically), the return-partials `pct-color`
+  (percentage → `is-success|is-warning|is-danger`) and `platform-icon`, `image`, and `home-bar` (homepage
   strip of recently-earned trophies + a single full-width, compact hero banner for the
   most recent 100%-completed game: header art as background with overlay, 100% badge,
   title, completion date and a strip of that game's trophy icons; responsive).
@@ -211,8 +240,9 @@ rendering**; the consuming site supplies the data + one content adapter + config
   `home-bar` and `page.html` call it at render time, so a trophy's name/description show
   in the visitor's language; the raw maps stay in page params (the adapter only
   pre-localizes the page **title**, since `.Title` must be a string).
-- i18n keys (nl/en): `trophies`, `earned`, `locked`, `completion`, `totalEarned`,
-  `trophyGames`, `byPlatform`, `byType`, `rarityOfPlayers`, `platform_{steam,psn}`,
+- i18n keys (nl/en/fr): `trophies`, `trophiesSubtitle`, `earned`, `locked`, `totalEarned`,
+  `trophyGames`, `sourcesCompleted`, `averageProgress`, `recentlyEarned`,
+  `recentlyCompleted`, `byPlatform`, `byType`, `rarityOfPlayers`, `platform_{steam,psn}`,
   `trophyType_{platinum,gold,silver,bronze,achievement}`. CSS for trophies lives in
   `assets/css/main.css` (locked = grayscale, type-badge colours, grid, banner).
 
@@ -253,7 +283,17 @@ automatically, with CDN fallback.
 
 Regular content (posts/projects/shorts) can reference trophy games, bidirectionally.
 The link key is the game's **`matchKey`** (from the trophies data, e.g. `shadow realm`),
-matched case-insensitively via `anchorize`. Trophies pages are generated **per content
+matched case-insensitively via `anchorize` — everywhere (`games: ["Shadow Realm"]` works).
+
+All reverse lookups go through **`_partials/trophy/ref-index.html`**: one pass over the
+language's regular pages that returns a flat slice of `{key, kind, page, res}` entries
+(`kind` = `page` | `short` | `image` | `video`), always called as
+`partialCached "trophy/ref-index.html" "refs" site.Language.Lang`. A page references a
+game via its `games` front matter, via a link to the game page in its rendered `.Content`
+(shortcodes or manual links — found with one `findRE` over the hrefs, looked up in a
+URL → key map), or via a media resource's `params.game`. `backlinks.html`,
+`related-shorts.html` and `gallery.html` just filter that slice with `where` — never
+add per-game scans of `site.RegularPages` again (that was O(games × pages)). Trophies pages are generated **per content
 language**, so game-page lookups prefer the **current** language (`site.GetPage` / the
 shortcode's `$.Page.Site`) and fall back to the default-language site
 (`index hugo.Sites 0`) when a translation is missing — an `/en/` post links to
@@ -267,16 +307,17 @@ must expose `matchKey` in the generated page params (`trophy-build.html` adds
   - In the article, `_partials/trophy/related-games.html` (called from `page.html`)
     renders "Gerelateerde games" badges linking to each game page.
   - On the game page, `_partials/trophy/backlinks.html` renders a "Genoemd in" section
-    listing every page that references the game — either via its `games` front-matter
-    array (`where … "Params.games" "intersect"`) **or** via an inline `{{< game >}}` /
-    `{{< trophy >}}` shortcode or manual link (detected because the rendered `.Content`
-    then contains this game's `RelPermalink`). Scoped to the game page's own language,
-    so each language's game page lists that language's articles.
+    listing every non-short page that references the game — either via its `games`
+    front-matter array **or** via an inline `{{< game >}}` / `{{< trophy >}}` shortcode or
+    manual link. **Shorts** that reference the game are rendered in full (via
+    `short.html`) in their own section by `_partials/trophy/related-shorts.html`. Both are
+    scoped to the game page's own language.
 - **Tag media (screenshots + clips)** — give a page **resource** a `params.game` equal to
   a matchKey; `_partials/trophy/gallery.html` gathers every such **image** (`.Resources.ByType
   "image"`) and **video** (`.Resources.ByType "video"`, e.g. an `.mp4`) across the site
   into one combined **"Galerij"/"Gallery" block** on that game page — images as
-  lightbox-zoomable thumbnails, videos as native `<video>` players. Both carry the **same
+  lightbox-zoomable thumbnails (raster images are `Fill`ed to WebP; an SVG is shown
+  as-is, since Hugo can't process it), videos as native `<video>` players. Both carry the **same
   caption** below the media (`<title> — <link back to the hosting article>`); clicking a
   screenshot enlarges it via the no-JS lightbox (`lb-gallery-<anchorized resource
   permalink>`). A video resource may set `params.poster` (a still image in the same bundle)
@@ -295,7 +336,7 @@ must expose `matchKey` in the generated page params (`trophy-build.html` adds
     `anchor` (sets that id) and `link` (makes the name a link). Both shortcodes `warnf`
     when the game/trophy can't be resolved.
 
-i18n keys (nl/en/fr): `mentionedIn`, `relatedGames`, `gallery`. CSS for the embed, inline
+i18n keys (nl/en/fr): `mentionedIn`, `relatedGames`, `relatedShorts`, `gallery`. CSS for the embed, inline
 card, backlinks and gallery is in `main.css` (`.trophy-embed`, `.trophy-inline`,
 `.trophy-mentions`, `.trophy-gallery`; `.trophy[id]` gets `scroll-margin-top`).
 
@@ -348,7 +389,9 @@ page's **front matter / body**, which is already per-language (`cv.md` / `cv.en.
 - **Print / PDF** — the `[data-print]` button calls `window.print()` (handler in
   `assets/js/main.js`), and a `@media print` block in `main.css` hides the header/nav,
   footer, sidebar and the button so only the CV prints; `break-inside: avoid` keeps
-  entries intact across pages.
+  entries intact across pages. The "links as plain text" print rule is scoped to
+  `.type-cv`, so printed articles keep recognisable links. The CV photo is the LCP
+  image and is therefore **not** lazy-loaded (`fetchpriority="high"`).
 - i18n keys (nl/en/fr): `cvProfile`, `cvSkills`, `cvLanguages`, `cvExperience`,
   `cvEducation`, `cvCourses`, `cvCertificates`, `cvPresent`, `cvWebsite`,
   `cvDownloadPdf`, `menu_cv`, `skillLevel_{beginner,intermediate,advanced,expert}` and

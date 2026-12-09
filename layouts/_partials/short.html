@@ -34,17 +34,21 @@ from the site-wide [params.author] table. The name falls back to the site title.
     <div class="content">
       {{ .Content }}
     </div>
-    {{- if or (.Resources.GetMatch "*.{jpg,jpeg,png,webp}") .Params.image }}
+    {{- if partial "page-cover.html" . }}
     {{- $photo := partial "page-image.html" (dict "page" $ "fill" "640x360" "sizes" "(max-width: 768px) 100vw, 33vw") }}
     <figure class="image short-image">
       {{ partial "lightbox.html" (dict "id" (printf "lb-short-%s" (anchorize .RelPermalink)) "inner" $photo "class" "lightbox-block" "label" .Title) }}
     </figure>
     {{- end }}
+    {{- /* The date doubles as the permalink to the short's own page (the classic
+           social-card timestamp link). */}}
+    {{- if not .Date.IsZero }}
     <div class="content is-small">
-      <span class="icon-text">
-        <span class="icon"><i class="iconoir-calendar"></i></span>
-        <span>{{ .Date | time.Format ":date_medium" }}</span>
-      </span>
+      <a class="icon-text short-permalink" href="{{ .RelPermalink }}">
+        <span class="icon"><i class="iconoir-calendar" aria-hidden="true"></i></span>
+        <time datetime="{{ .Date | time.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time>
+      </a>
     </div>
+    {{- end }}
   </div>
 </div>

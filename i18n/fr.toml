@@ -48,6 +48,12 @@ other = "Aller au contenu"
 [mainNavigation]
 other = "Navigation principale"
 
+[menuToggle]
+other = "Ouvrir ou fermer le menu"
+
+[pageNumber]
+other = "Page {{ . }}"
+
 # --- Menu labels (matched to [[menus.main]] identifiers) ---
 [menu_shorts]
 other = "Billets"
@@ -85,9 +91,6 @@ other = "Débloqué"
 
 [locked]
 other = "Verrouillé"
-
-[completion]
-other = "Progression"
 
 [totalEarned]
 other = "Débloqués"
@@ -161,6 +164,9 @@ other = "Dénivelé positif"
 
 [routeDuration]
 other = "Durée"
+
+[routeDurationValue]
+other = "{{ . }} h"
 
 [mapAttribution]
 other = "Données cartographiques © les contributeurs d'<a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>"

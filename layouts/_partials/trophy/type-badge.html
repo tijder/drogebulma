@@ -9,6 +9,6 @@ generic badge for Steam "achievement".
 {{- $type := .type }}
 {{- $icon := cond (eq $type "achievement") "medal" "trophy" }}
 <span class="tag trophy-badge trophy-{{ $type }}">
-  <span class="icon is-small"><i class="iconoir-{{ $icon }}"></i></span>
+  <span class="icon is-small"><i class="iconoir-{{ $icon }}" aria-hidden="true"></i></span>
   <span>{{ i18n (printf "trophyType_%s" $type) | default $type }}</span>
 </span>

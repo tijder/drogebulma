@@ -10,9 +10,9 @@ Renders a Bulma progress bar from earned/total counts, coloured by completion.
 {{- $total := .total | default 0 }}
 {{- $pct := 0 }}
 {{- if gt $total 0 }}{{ $pct = int (math.Round (math.Div (math.Mul $earned 100.0) $total)) }}{{ end }}
-{{- $color := "is-danger" }}
-{{- if ge $pct 100 }}{{ $color = "is-success" }}{{ else if ge $pct 50 }}{{ $color = "is-warning" }}{{ end }}
+{{- $color := partial "trophy/pct-color.html" $pct }}
 <div class="trophy-progress">
-  <progress class="progress {{ $color }}" value="{{ $earned }}" max="{{ $total }}">{{ $pct }}%</progress>
+  {{- /* max must be > 0 to be valid HTML; a source without trophies shows an empty bar. */}}
+  <progress class="progress {{ $color }}" value="{{ $earned }}" max="{{ cond (gt $total 0) $total 1 }}">{{ $pct }}%</progress>
   <p class="is-size-7 has-text-grey">{{ $earned }}/{{ $total }} &middot; {{ $pct }}%</p>
 </div>

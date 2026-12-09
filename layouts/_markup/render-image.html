@@ -1,17 +1,40 @@
 {{- /*
-Markdown image render hook: makes body images zoomable via the no-JS lightbox.
+Markdown image render hook: optimises body images and makes them zoomable via the
+no-JS lightbox.
 
-Renders the standard lazy <img> (resolving bundle resources for intrinsic
-width/height to avoid layout shift) and wraps it in `lightbox.html` so a click
-enlarges it to a full-viewport overlay. The wrapper id is the image ordinal,
-which is unique within the page.
+A raster image from the page bundle (jpg/png/webp) goes through Hugo's image pipeline,
+like card and cover images do: it is converted to WebP and offered as a `srcset` of up
+to three widths (640/1280/1920 px, never upscaled), so a multi-MB phone photo is not
+shipped as-is. The `width`/`height` attributes stay those of the original, so the image
+displays at the same size as before and causes no layout shift. Other bundle images
+(GIF — may be animated —, SVG) and remote URLs are emitted untouched.
+
+The <img> is wrapped in `lightbox.html` so a click enlarges it to a full-viewport
+overlay. The wrapper id combines the page and the image ordinal, so it stays unique
+when several pages' content is rendered on one list page (e.g. the shorts overview).
 */ -}}
 {{- $alt := .PlainText | default .Title -}}
 {{- $dest := .Destination -}}
-{{- $img := "" -}}
+{{- $attrs := printf `src="%s"` (htmlEscape $dest) -}}
 {{- with .Page.Resources.GetMatch $dest -}}
-  {{- $img = printf `<img src=%q alt=%q width=%q height=%q loading="lazy" decoding="async">` .RelPermalink $alt (string .Width) (string .Height) -}}
-{{- else -}}
-  {{- $img = printf `<img src=%q alt=%q loading="lazy" decoding="async">` $dest $alt -}}
+  {{- $attrs = printf `src="%s"` .RelPermalink -}}
+  {{- if in (slice "jpeg" "png" "webp") .MediaType.SubType -}}
+    {{- $orig := . -}}
+    {{- $set := slice -}}
+    {{- $src := "" -}}
+    {{- $done := false -}}
+    {{- range $w := slice 640 1280 1920 -}}
+      {{- if not $done -}}
+        {{- if ge $w $orig.Width }}{{ $w = $orig.Width }}{{ $done = true }}{{ end -}}
+        {{- $v := $orig.Resize (printf "%dx webp" $w) -}}
+        {{- $set = $set | append (printf "%s %dw" $v.RelPermalink $w) -}}
+        {{- if or (not $src) (le $w 1280) }}{{ $src = $v.RelPermalink }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $attrs = printf `src="%s" srcset="%s" sizes="(max-width: 768px) 100vw, 1280px" width="%d" height="%d"` $src (delimit $set ", ") .Width .Height -}}
+  {{- else if eq .MediaType.SubType "gif" -}}
+    {{- $attrs = printf `src="%s" width="%d" height="%d"` .RelPermalink .Width .Height -}}
+  {{- end -}}
 {{- end -}}
-{{- partial "lightbox.html" (dict "id" (printf "lb-%d" .Ordinal) "inner" $img "label" $alt) -}}
+{{- $img := printf `<img %s alt="%s" loading="lazy" decoding="async">` $attrs (htmlEscape $alt) -}}
+{{- partial "lightbox.html" (dict "id" (printf "lb-%s-%d" (anchorize .Page.RelPermalink) .Ordinal) "inner" $img "label" $alt) -}}

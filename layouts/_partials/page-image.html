@@ -10,6 +10,8 @@ front-matter value (treated as a plain URL). Renders nothing when neither exists
 @context {string} fill   Crop size as "WIDTHxHEIGHT" (default "600x400").
 @context {string} sizes  The `sizes` attribute (default mobile-first card sizing).
 @context {string} class  Optional class added to the <img>.
+@context {bool}   eager  Load immediately with high priority instead of lazily — for the
+                         one above-the-fold image that is the page's LCP (the cover).
 
 @example: {{ partial "page-image.html" (dict "page" . "fill" "600x400") }}
 */ -}}
@@ -19,8 +21,10 @@ front-matter value (treated as a plain URL). Renders nothing when neither exists
 {{- $sizes := .sizes | default "(max-width: 768px) 100vw, (max-width: 1023px) 50vw, 33vw" }}
 {{- $class := .class }}
 {{- $alt := $page.Title }}
+{{- $loading := cond (eq .eager true) `fetchpriority="high"` `loading="lazy"` | safeHTMLAttr }}
 
-{{- with $page.Resources.GetMatch "*.{jpg,jpeg,png,webp}" }}
+{{- $cover := partial "page-cover.html" $page }}
+{{- with $cover.resource }}
   {{- $parts := split $fill "x" }}
   {{- $w := int (index $parts 0) }}
   {{- $h := int (index $parts 1) }}
@@ -33,11 +37,11 @@ front-matter value (treated as a plain URL). Renders nothing when neither exists
     width="{{ $x1.Width }}"
     height="{{ $x1.Height }}"
     alt="{{ $alt }}"
-    loading="lazy"
+    {{ $loading }}
     decoding="async"
     {{- with $class }} class="{{ . }}"{{ end }}>
 {{- else }}
-  {{- with $page.Params.image }}
-  <img src="{{ . }}" alt="{{ $alt }}" loading="lazy" decoding="async"{{ with $class }} class="{{ . }}"{{ end }}>
+  {{- with $cover.url }}
+  <img src="{{ . }}" alt="{{ $alt }}" {{ $loading }} decoding="async"{{ with $class }} class="{{ . }}"{{ end }}>
   {{- end }}
 {{- end }}

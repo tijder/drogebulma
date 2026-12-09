@@ -1,23 +1,24 @@
 {{- /*
 Renders previous/next pagination controls for a paginated page, using Bulma's
-pagination component with translated labels and disabled end states.
+pagination component with translated labels. The disabled end states are plain
+<span>s (not links), so they are neither focusable nor announced as links.
 
-@context {page} The paginated page (must expose .Paginator).
+@context {page} The list page (its paginator comes from paginator.html).
 
 @example: {{ partial "pagination.html" . }}
 */ -}}
-{{- with .Paginator }}
+{{- with partial "paginator.html" . }}
   {{- if or .HasPrev .HasNext }}
   <nav class="pagination" role="navigation" aria-label="{{ i18n "pagination" }}">
     {{- if .HasPrev }}
     <a class="pagination-previous" href="{{ .Prev.URL }}" rel="prev">{{ i18n "previous" }}</a>
     {{- else }}
-    <a class="pagination-previous" disabled>{{ i18n "previous" }}</a>
+    <span class="pagination-previous is-disabled" aria-disabled="true">{{ i18n "previous" }}</span>
     {{- end }}
     {{- if .HasNext }}
     <a class="pagination-next" href="{{ .Next.URL }}" rel="next">{{ i18n "next" }}</a>
     {{- else }}
-    <a class="pagination-next" disabled>{{ i18n "next" }}</a>
+    <span class="pagination-next is-disabled" aria-disabled="true">{{ i18n "next" }}</span>
     {{- end }}
   </nav>
   {{- end }}

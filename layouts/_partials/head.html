@@ -1,8 +1,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ printf "%s | %s" .Title site.Title }}{{ end }}</title>
+{{- /* Pager pages (/page/2/ …) get their page number in the title so they don't all
+       share one <title>. */ -}}
+{{- $pageTitle := .Title }}
+{{- if eq .Kind "404" }}{{ $pageTitle = i18n "notFoundTitle" }}{{ end }}
+{{- with partial "paginator.html" . }}{{ if gt .PageNumber 1 }}{{ $pageTitle = printf "%s – %s" $pageTitle (i18n "pageNumber" .PageNumber) }}{{ end }}{{ end }}
+<title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ printf "%s | %s" $pageTitle site.Title }}{{ end }}</title>
 <link rel="icon" href="{{ "favicon.ico" | relURL }}">
 {{ with site.Params.themeColor }}<meta name="theme-color" content="{{ . }}">{{ end }}
+{{- if eq .Kind "404" }}
+<meta name="robots" content="noindex">
+{{- end }}
 {{ partial "seo.html" . }}
 {{ partialCached "head/css.html" . }}
 {{ partialCached "head/js.html" . }}

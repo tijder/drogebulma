@@ -3,7 +3,7 @@
 <head>
   {{ partial "head.html" . }}
 </head>
-<body>
+<body class="kind-{{ .Kind }} type-{{ .Type | anchorize }}">
   <a class="is-sr-only" href="#main-content">{{ i18n "skipToContent" }}</a>
   <header>
     {{ partial "header.html" . }}
@@ -16,7 +16,7 @@
   <section class="main-content columns is-fullheight">
     {{- if $showAside }}
     {{/* Inhoudsopgave – alleen tonen als de pagina koppen heeft (of de CV-sectienav). */}}
-    <aside class="menu column is-2 is-narrow-mobile section">
+    <aside class="menu column is-2 is-narrow-mobile section" aria-label="{{ i18n "tableOfContents" }}">
       {{- if $cvNav }}
       {{ partial "cv/toc.html" . }}
       {{- else }}
@@ -35,8 +35,6 @@
       {{ block "main" . }}{{ end }}
     </main>
   </section>
-  <footer>
-    {{ partial "footer.html" . }}
-  </footer>
+  {{ partial "footer.html" . }}
 </body>
 </html>

@@ -1,0 +1,23 @@
+{{- /*
+Returns the paginator of a list page, or false when the page is not paginated. This is
+the ONE place a paginator is built: head.html/seo.html need it (page number in <title>,
+self-referencing canonical on /page/N/) before the page template runs, and Hugo keeps
+whichever paginator is created first — so templates must not call `.Paginate` with their
+own collection, but add their case here instead.
+
+Paginated: `section` and `term` pages. The trophies section and its platform/type term
+pages are sorted by completion. A site whose own section/term layout lists everything
+without pagination can opt out per page (or via cascade) with `paginate = false`.
+
+@context {page} .
+@example: {{ with partial "paginator.html" . }}{{ range .Pages }}…{{ end }}{{ end }}
+*/ -}}
+{{- $pager := false }}
+{{- if and (in (slice "section" "term") .Kind) (ne .Params.paginate false) }}
+  {{- if in (slice "trophies" "platforms" "trophytypes") .Type }}
+    {{- $pager = .Paginate (sort .Pages "Params.bestPct" "desc") }}
+  {{- else }}
+    {{- $pager = .Paginator }}
+  {{- end }}
+{{- end }}
+{{- return $pager }}

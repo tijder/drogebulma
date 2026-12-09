@@ -18,6 +18,22 @@ title = "DrogeBulma"
     name = "Demo Auteur"
     handle = "@demo"
     avatar = "/avatar.png"
+  # Iconoir wordt als subset geleverd (alleen de iconen van het thema + de menu-iconen
+  # hieronder). Gebruik je in eigen content/layouts andere iconen, noem ze dan hier;
+  # met iconSubset = false wordt de volledige set (~2,9 MB) meegeleverd.
+  icons = ["rocket"]
+  # iconSubset = false
+  #
+  # De homepage toont standaard shorts (3), posts (5) en projects (6). Met eigen
+  # [[params.home.sections]]-tabellen bepaal je zelf welke secties, in welke volgorde:
+  # [[params.home.sections]]
+  #   section = "posts"        # naam van de content-sectie
+  #   layout = "rows"          # "shorts", "rows" of "cards"
+  #   limit = 5                # 0 = alles
+  #   color = "link"           # Bulma-kleur van het accent
+  #   icon = "iconoir-megaphone"
+  #   title = "newsTitle"      # i18n-sleutel, of letterlijke tekst
+  #   subtitle = "newsSubtitle"
   [params.trophies]
     # Base path (under assets/) where local trophy images are mounted.
     imageBase = "trophies"
@@ -42,16 +58,25 @@ title = "DrogeBulma"
     locale = "nl"
     weight = 1
     title = "DrogeBulma"
+    [languages.nl.params]
+      # Open Graph-locale (taal_REGIO); zonder deze param wordt de taalcode gebruikt.
+      ogLocale = "nl_NL"
   [languages.en]
     label = "English"
     locale = "en"
     weight = 2
     title = "DrogeBulma"
+    [languages.en.params]
+      # Open Graph-locale (taal_REGIO); zonder deze param wordt de taalcode gebruikt.
+      ogLocale = "en_GB"
   [languages.fr]
     label = "Français"
     locale = "fr"
     weight = 3
     title = "DrogeBulma"
+    [languages.fr.params]
+      # Open Graph-locale (taal_REGIO); zonder deze param wordt de taalcode gebruikt.
+      ogLocale = "fr_FR"
 
 # Menu labels are translated per language via `T .Identifier` (see _partials/menu.html),
 # so each entry sets an identifier with a matching `menu_*` key in every i18n/*.toml.

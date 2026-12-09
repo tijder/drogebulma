@@ -14,7 +14,9 @@ language and falls back to the default-language site (`index hugo.Sites 0`).
 {{- $names := after 1 .Params }}
 {{- $ref := printf "/trophies/%s" (anchorize $key) }}
 {{- $tp := or ($.Page.Site.GetPage $ref) ((index hugo.Sites 0).GetPage $ref) }}
-{{- if $tp }}
+{{- if not $names }}
+  {{- warnf "[trophy shortcode] no trophy name given for game %q — use {{< game >}} to embed the game itself (in %s)" $key $.Page.Path }}
+{{- else if $tp }}
   {{- $found := slice }}
   {{- range $name := $names }}
     {{- $hit := false }}

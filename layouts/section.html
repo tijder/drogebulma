@@ -3,7 +3,8 @@
     <div class="container">
       {{ partial "page-head.html" (dict "title" .Title "subtitle" .Content "page" .) }}
       <div class="content">
-        {{ $pages := .Paginator.Pages }}
+        {{ $pages := .Pages }}
+        {{ with partial "paginator.html" . }}{{ $pages = .Pages }}{{ end }}
         {{ range $pages }}
           {{ partial "row-card.html" . }}
         {{ end }}

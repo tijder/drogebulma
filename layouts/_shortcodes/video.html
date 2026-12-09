@@ -1,7 +1,8 @@
 {{- /*
-{{< video "clip.mp4" >}} — embeds an MP4 (or other browser-playable) video from the
-current page bundle as a native, no-JS HTML5 <video> player. Accepts the resource
-name as the first positional argument or as a named `src` argument.
+{{< video src="clip.mp4" >}} — embeds an MP4 (or other browser-playable) video from the
+current page bundle as a native, no-JS HTML5 <video> player. Pass the resource name as
+`src`; a lone positional argument also works, but Hugo forbids mixing positional and
+named arguments, so use `src=` as soon as any other option is set.
 
 Resolves a bundle resource first (so the file goes through Hugo's pipeline and gets a
 permalink); falls back to using `src` verbatim as a URL when no resource matches
@@ -20,9 +21,9 @@ a video tagged once in front matter needs no repeated shortcode args. An explici
 @param {bool}    autoplay Autoplay — implies muted (browsers block sound-on autoplay).
 @param {bool}    muted    Start muted (default false; forced true when autoplay).
 
-@example: {{< video "intro.mp4" >}}
+@example: {{< video src="intro.mp4" >}}
 @example: {{< video src="intro.mp4" poster="cover.jpg" caption="Speeltrailer" >}}
-@example: {{< video "loop.mp4" loop=true autoplay=true >}}
+@example: {{< video src="loop.mp4" loop=true autoplay=true >}}
 */ -}}
 {{- $src := or (.Get "src") (.Get 0) -}}
 {{- if not $src -}}
@@ -45,6 +46,7 @@ a video tagged once in front matter needs no repeated shortcode args. An explici
   {{- $muted := or ($.Get "muted" | default false) $autoplay -}}
   <figure class="video-embed">
     <video controls preload="metadata" playsinline
+      {{- with $caption }} aria-label="{{ . }}"{{ end }}
       {{- with $poster }} poster="{{ . }}"{{ end }}
       {{- if $autoplay }} autoplay{{ end }}
       {{- if $muted }} muted{{ end }}

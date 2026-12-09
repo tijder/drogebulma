@@ -18,6 +18,19 @@ Renders a statistics dashboard aggregated from the generated trophies game pages
     {{- if ge (.pct | default 0) 100 }}{{ $sourcesDone = add $sourcesDone 1 }}{{ end }}
   {{- end }}
 {{- end }}
+{{- /* Platforms and trophy types come from the data (the per-game platformTotal /
+       typeTotal params), so a new platform in the export shows up without a theme
+       change. Known types keep their rank order; unknown ones follow alphabetically. */}}
+{{- $platEarned := dict }}{{ $platTotal := dict }}{{ $typeEarned := dict }}{{ $typeTotal := dict }}
+{{- range $games }}
+  {{- range $k, $v := .Params.platformTotal }}{{ $platTotal = merge $platTotal (dict $k (add (index $platTotal $k | default 0) $v)) }}{{ end }}
+  {{- range $k, $v := .Params.platformEarned }}{{ $platEarned = merge $platEarned (dict $k (add (index $platEarned $k | default 0) $v)) }}{{ end }}
+  {{- range $k, $v := .Params.typeTotal }}{{ $typeTotal = merge $typeTotal (dict $k (add (index $typeTotal $k | default 0) $v)) }}{{ end }}
+  {{- range $k, $v := .Params.typeEarned }}{{ $typeEarned = merge $typeEarned (dict $k (add (index $typeEarned $k | default 0) $v)) }}{{ end }}
+{{- end }}
+{{- $types := slice }}
+{{- range slice "platinum" "gold" "silver" "bronze" "achievement" }}{{ if index $typeTotal . }}{{ $types = $types | append . }}{{ end }}{{ end }}
+{{- range $k, $_ := $typeTotal }}{{ if not (in $types $k) }}{{ $types = $types | append $k }}{{ end }}{{ end }}
 {{- $avgPct := 0 }}{{ if gt $sourceCount 0 }}{{ $avgPct = int (math.Round (math.Div $pctSum $sourceCount)) }}{{ end }}
 
 <nav class="level trophy-stats box">
@@ -39,9 +52,8 @@ Renders a statistics dashboard aggregated from the generated trophies game pages
   <div class="column">
     <p class="heading">{{ i18n "byPlatform" }}</p>
     <div class="tags">
-      {{- range $pf := slice "steam" "psn" }}
-        {{- $pe := 0 }}{{ $pt := 0 }}
-        {{- range $games }}{{ $pe = add $pe (index .Params.platformEarned $pf | default 0) }}{{ $pt = add $pt (index .Params.platformTotal $pf | default 0) }}{{ end }}
+      {{- range $pf, $pt := $platTotal }}
+        {{- $pe := index $platEarned $pf | default 0 }}
         {{- if gt $pt 0 }}
         <span class="tag is-medium trophy-platform-{{ $pf }}">{{ i18n (printf "platform_%s" $pf) | default $pf }}: {{ $pe }}/{{ $pt }}</span>
         {{- end }}
@@ -51,9 +63,8 @@ Renders a statistics dashboard aggregated from the generated trophies game pages
   <div class="column">
     <p class="heading">{{ i18n "byType" }}</p>
     <div class="tags">
-      {{- range $ty := slice "platinum" "gold" "silver" "bronze" "achievement" }}
-        {{- $te := 0 }}{{ $tt := 0 }}
-        {{- range $games }}{{ $te = add $te (index .Params.typeEarned $ty | default 0) }}{{ $tt = add $tt (index .Params.typeTotal $ty | default 0) }}{{ end }}
+      {{- range $ty := $types }}
+        {{- $te := index $typeEarned $ty | default 0 }}{{ $tt := index $typeTotal $ty | default 0 }}
         {{- if gt $tt 0 }}
         <span class="tag is-medium trophy-{{ $ty }}">{{ i18n (printf "trophyType_%s" $ty) | default $ty }}: {{ $te }}/{{ $tt }}</span>
         {{- end }}

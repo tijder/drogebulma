@@ -1,57 +1,52 @@
 {{- /*
 "Genoemd in": lists the regular content pages (posts/projects) that reference this
-game — either by tagging it in their `games` front-matter array (matched on matchKey)
-OR by mentioning it inline with a {{< game >}} / {{< trophy >}} shortcode or a manual
-link (detected because the rendered content then contains this game's permalink).
-Shorts are excluded here — they get their own full-card section via
-`trophy/related-shorts.html`. Renders nothing when no page references the game.
+game — either by tagging it in their `games` front-matter array (matched on matchKey,
+case-insensitively) OR by mentioning it inline with a {{< game >}} / {{< trophy >}}
+shortcode or a manual link. Shorts are excluded here — they get their own full-card
+section via `trophy/related-shorts.html`. Renders nothing when no page references the
+game.
 
-Backlinks are gathered from the current (default-language) site, which is where the
-generated trophies pages live.
+The references come from the cached per-language reverse index
+(`trophy/ref-index.html`), so each language's game page lists that language's articles.
 
 @context {page} A generated trophies game page (needs .Params.matchKey).
 
 @example: {{ partial "trophy/backlinks.html" . }}
 */ -}}
-{{- $self := . }}
-{{- $fm := where site.RegularPages "Params.games" "intersect" (slice .Params.matchKey) }}
-{{- $refs := slice }}
-{{- range site.RegularPages }}
-  {{- if ne .Section "shorts" }}
-  {{- if or (in $fm .) (strings.Contains .Content $self.RelPermalink) }}
-  {{- $refs = $refs | append . }}
-  {{- end }}
-  {{- end }}
-{{- end }}
-{{- with $refs }}
+{{- $key := anchorize (.Params.matchKey | default "") }}
+{{- $index := partialCached "trophy/ref-index.html" "refs" site.Language.Lang }}
+{{- with where (where $index "key" $key) "kind" "page" }}
 <div class="box trophy-mentions mt-5">
   <h2 class="title is-5">
     <span class="icon-text">
-      <span class="icon"><i class="iconoir-bookmark"></i></span>
+      <span class="icon"><i class="iconoir-bookmark" aria-hidden="true"></i></span>
       <span>{{ i18n "mentionedIn" }}</span>
     </span>
   </h2>
   <div class="columns is-multiline">
     {{- range . }}
+    {{- with .page }}
     <div class="column is-half">
       <article class="media trophy-mention">
-        {{- with (.Resources.GetMatch "*.{jpg,jpeg,png,webp}") }}
+        {{- with (partial "page-cover.html" .).resource }}
         <figure class="media-left">
           <p class="image is-64x64">
             {{ $thumb := .Fill "128x128 Center webp" }}
-            <img src="{{ $thumb.RelPermalink }}" alt="{{ $.Title }}" width="64" height="64" loading="lazy">
+            {{- /* Decorative: the adjacent stretched link already names the article. */}}
+            <img src="{{ $thumb.RelPermalink }}" alt="" width="64" height="64" loading="lazy">
           </p>
         </figure>
         {{- end }}
         <div class="media-content">
           <p class="title is-6 mb-1"><a class="stretched-link" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></p>
           <p class="is-size-7 has-text-grey">
-            {{- with .CurrentSection }}{{ .LinkTitle }} &middot; {{ end }}
-            <time datetime="{{ .Date | time.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>
+            {{- with .CurrentSection }}{{ .LinkTitle }}{{ end }}
+            {{- if not .Date.IsZero }} &middot; <time datetime="{{ .Date | time.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>{{ end }}
           </p>
         </div>
       </article>
     </div>
+    {{- end }}
     {{- end }}
   </div>
 </div>

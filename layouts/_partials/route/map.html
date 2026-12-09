@@ -2,9 +2,10 @@
 Renders a static, no-JS route map from a GPX track resource.
 
 Parses the GPX (XML) with transform.Unmarshal, projects the track to Web
-Mercator pixels, fetches the covering OpenStreetMap raster tiles at build time
-(resources.GetRemote, cached by Hugo) and composes one inline <svg>: the tiles
-as an <image> grid with the route drawn as a <polyline> on top. Falls back to a
+Mercator pixels, fetches the OpenStreetMap raster tiles covering a width×height
+window centred on the track at build time (resources.GetRemote, cached by Hugo)
+and composes one inline <svg>: the tiles as an <image> grid with the route drawn
+as a <polyline> on top. Falls back to a
 plain background when a tile cannot be fetched (e.g. an offline build), so the
 route still renders. A stats line (distance / elevation gain / duration) is
 appended via route/stats.html.
@@ -18,8 +19,8 @@ Config (site params, all optional, under params.route):
               default is built from site.Title + site.BaseURL, which in dev resolves
               to localhost and is NOT a valid contact, so set it for production.
   attribution attribution label               (i18n "mapAttribution" otherwise)
-  width       target map width in px           (800)
-  height      target map height in px          (500)
+  width       map width in px                  (800)
+  height      map height in px                 (500)
   maxZoom     upper zoom bound                  (16)
   maxPoints   downsample the drawn polyline to  (500)
 
@@ -44,20 +45,32 @@ Config (site params, all optional, under params.route):
 {{- else -}}
   {{- $gpx := $res.Content | transform.Unmarshal -}}
   {{- /* Normalise trk / trkseg / trkpt — each may be a single map or a slice. */ -}}
-  {{- $trks := $gpx.trk -}}
-  {{- if not (reflect.IsSlice $trks) }}{{ $trks = slice $trks }}{{ end -}}
+  {{- /* A GPX without <trk> (waypoints or a <rte> only), or with an empty track or
+         segment, yields no points and is skipped with a warning below. */ -}}
   {{- $pts := slice -}}
-  {{- range $trk := $trks -}}
-    {{- $segs := $trk.trkseg -}}
-    {{- if not (reflect.IsSlice $segs) }}{{ $segs = slice $segs }}{{ end -}}
-    {{- range $seg := $segs -}}
-      {{- $tp := $seg.trkpt -}}
-      {{- if not (reflect.IsSlice $tp) }}{{ $tp = slice $tp }}{{ end -}}
-      {{- range $tp }}{{ $pts = $pts | append . }}{{ end -}}
+  {{- with $gpx.trk -}}
+    {{- $trks := . -}}
+    {{- if not (reflect.IsSlice $trks) }}{{ $trks = slice $trks }}{{ end -}}
+    {{- range $trk := $trks -}}
+      {{- if reflect.IsMap $trk -}}
+      {{- with $trk.trkseg -}}
+        {{- $segs := . -}}
+        {{- if not (reflect.IsSlice $segs) }}{{ $segs = slice $segs }}{{ end -}}
+        {{- range $seg := $segs -}}
+          {{- if reflect.IsMap $seg -}}
+          {{- with $seg.trkpt -}}
+            {{- $tp := . -}}
+            {{- if not (reflect.IsSlice $tp) }}{{ $tp = slice $tp }}{{ end -}}
+            {{- range $tp }}{{ $pts = $pts | append . }}{{ end -}}
+          {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
   {{- if lt (len $pts) 2 -}}
-    {{- warnf "[route] %q has fewer than 2 track points" $src -}}
+    {{- warnf "[route] %q on %s has no usable track (fewer than 2 <trkpt> points; waypoint- or <rte>-only GPX files are not supported)" $src $page.Path -}}
   {{- else -}}
     {{- $pi := math.Pi -}}
     {{- /* Project every point to Mercator unit fractions [0,1] and track bbox. */ -}}
@@ -74,50 +87,51 @@ Config (site params, all optional, under params.route):
       {{- if lt $x $minX }}{{ $minX = $x }}{{ end }}{{ if gt $x $maxX }}{{ $maxX = $x }}{{ end -}}
       {{- if lt $y $minY }}{{ $minY = $y }}{{ end }}{{ if gt $y $maxY }}{{ $maxY = $y }}{{ end -}}
     {{- end -}}
-    {{- /* Pick the largest integer zoom whose bbox fits the target box (+padding). */ -}}
+    {{- /* Pick the largest integer zoom at which the (padded) bbox fits the target box.
+           A degenerate span (a dead-straight N–S or E–W track) constrains nothing. */ -}}
     {{- $pad := 1.15 -}}
     {{- $spanX := mul (sub $maxX $minX) $pad -}}
     {{- $spanY := mul (sub $maxY $minY) $pad -}}
-    {{- $z := $maxZoom -}}
-    {{- if and (gt $spanX 0.0) (gt $spanY 0.0) -}}
-      {{- $zx := div (math.Log (div (float $W) (mul $spanX 256.0))) (math.Log 2.0) -}}
-      {{- $zy := div (math.Log (div (float $H) (mul $spanY 256.0))) (math.Log 2.0) -}}
-      {{- $zf := math.Floor (math.Min $zx $zy) -}}
-      {{- $z = int (math.Max 0.0 (math.Min (float $maxZoom) $zf)) -}}
-    {{- end -}}
+    {{- $zf := float $maxZoom -}}
+    {{- if gt $spanX 0.0 }}{{ $zf = math.Min $zf (div (math.Log (div (float $W) (mul $spanX 256.0))) (math.Log 2.0)) }}{{ end -}}
+    {{- if gt $spanY 0.0 }}{{ $zf = math.Min $zf (div (math.Log (div (float $H) (mul $spanY 256.0))) (math.Log 2.0)) }}{{ end -}}
+    {{- $z := int (math.Max 0.0 (math.Floor $zf)) -}}
     {{- $world := mul 256.0 (math.Pow 2.0 $z) -}}
-    {{- /* Tile grid covering the bbox. */ -}}
-    {{- $minTX := int (math.Floor (div (mul $minX $world) 256.0)) -}}
-    {{- $maxTX := int (math.Floor (div (mul $maxX $world) 256.0)) -}}
-    {{- $minTY := int (math.Floor (div (mul $minY $world) 256.0)) -}}
-    {{- $maxTY := int (math.Floor (div (mul $maxY $world) 256.0)) -}}
-    {{- $originX := mul (float $minTX) 256.0 -}}
-    {{- $originY := mul (float $minTY) 256.0 -}}
-    {{- $cols := add (sub $maxTX $minTX) 1 -}}
-    {{- $rows := add (sub $maxTY $minTY) 1 -}}
-    {{- $cw := mul $cols 256 -}}{{ $ch := mul $rows 256 -}}
-    {{- /* Build the route polyline in canvas pixels (downsampled to maxPoints). */ -}}
+    {{- /* The map is a fixed W×H window centred on the track, so the route always sits
+           in the middle with room around it (instead of wherever it happens to fall in
+           the tile grid). Whole-pixel origin: fractional tile positions show seams. */ -}}
+    {{- $vx := math.Round (sub (mul (div (add $minX $maxX) 2.0) $world) (div (float $W) 2.0)) -}}
+    {{- $vy := math.Round (sub (mul (div (add $minY $maxY) 2.0) $world) (div (float $H) 2.0)) -}}
+    {{- /* Tiles covering that window (clamped to the tiles that exist at this zoom). */ -}}
+    {{- $lastTile := sub (int (math.Pow 2.0 $z)) 1 -}}
+    {{- $minTX := int (math.Max 0.0 (math.Floor (div $vx 256.0))) -}}
+    {{- $maxTX := int (math.Min (float $lastTile) (math.Floor (div (sub (add $vx (float $W)) 1.0) 256.0))) -}}
+    {{- $minTY := int (math.Max 0.0 (math.Floor (div $vy 256.0))) -}}
+    {{- $maxTY := int (math.Min (float $lastTile) (math.Floor (div (sub (add $vy (float $H)) 1.0) 256.0))) -}}
+    {{- /* Build the route polyline in window pixels (downsampled to maxPoints). */ -}}
     {{- $n := len $pts -}}
     {{- $step := 1 -}}
     {{- if gt $n $maxPoints }}{{ $step = int (math.Ceil (div (float $n) (float $maxPoints))) }}{{ end -}}
     {{- $poly := slice -}}
     {{- range $i := seq 0 (sub $n 1) -}}
       {{- if or (eq (mod $i $step) 0) (eq $i (sub $n 1)) -}}
-        {{- $px := sub (mul (index $xf $i) $world) $originX -}}
-        {{- $py := sub (mul (index $yf $i) $world) $originY -}}
+        {{- $px := sub (mul (index $xf $i) $world) $vx -}}
+        {{- $py := sub (mul (index $yf $i) $world) $vy -}}
         {{- $poly = $poly | append (printf "%.1f,%.1f" $px $py) -}}
       {{- end -}}
     {{- end -}}
     {{- $points := delimit $poly " " -}}
-    {{- $sx := sub (mul (index $xf 0) $world) $originX -}}
-    {{- $sy := sub (mul (index $yf 0) $world) $originY -}}
-    {{- $ex := sub (mul (index $xf (sub $n 1)) $world) $originX -}}
-    {{- $ey := sub (mul (index $yf (sub $n 1)) $world) $originY -}}
-{{- $lbid := printf "lb-route-%s" (anchorize $src) -}}
-<figure class="route-map" style="max-width:{{ $cw }}px">
+    {{- $sx := sub (mul (index $xf 0) $world) $vx -}}
+    {{- $sy := sub (mul (index $yf 0) $world) $vy -}}
+    {{- $ex := sub (mul (index $xf (sub $n 1)) $world) $vx -}}
+    {{- $ey := sub (mul (index $yf (sub $n 1)) $world) $vy -}}
+{{- /* Page-scoped id: several pages' maps can share one list page (shorts). */ -}}
+{{- $lbid := printf "lb-route-%s-%s" (anchorize $page.RelPermalink) (anchorize $src) -}}
+<figure class="route-map" style="max-width:{{ $W }}px">
   <span id="{{ $lbid }}" class="lightbox lightbox-route">
   <a class="lightbox-open" href="#{{ $lbid }}" aria-label="{{ i18n "enlargeImage" }}">
-  <svg viewBox="0 0 {{ $cw }} {{ $ch }}" width="{{ $cw }}" height="{{ $ch }}" role="img" aria-label="{{ with $page.Title }}{{ . }} — {{ end }}{{ i18n "routeMap" }}" preserveAspectRatio="xMidYMid meet">
+  <svg viewBox="0 0 {{ $W }} {{ $H }}" width="{{ $W }}" height="{{ $H }}" role="img" aria-label="{{ with $page.Title }}{{ . }} — {{ end }}{{ i18n "routeMap" }}" preserveAspectRatio="xMidYMid meet">
+    {{- if and (le $minTX $maxTX) (le $minTY $maxTY) -}}
     {{- range $ty := seq $minTY $maxTY -}}
       {{- range $tx := seq $minTX $maxTX -}}
         {{- $url := $tileURL -}}
@@ -129,11 +143,12 @@ Config (site params, all optional, under params.route):
           {{- with .Err -}}
             {{- warnf "[route] tile fetch failed %q: %s" $url . -}}
           {{- else with .Value -}}
-            {{- $ix := mul (sub $tx $minTX) 256 -}}{{ $iy := mul (sub $ty $minTY) 256 -}}
+            {{- $ix := int (sub (mul (float $tx) 256.0) $vx) -}}{{ $iy := int (sub (mul (float $ty) 256.0) $vy) -}}
     <image href="{{ .RelPermalink }}" x="{{ $ix }}" y="{{ $iy }}" width="256" height="256"/>
           {{- end -}}
         {{- end -}}
       {{- end -}}
+    {{- end -}}
     {{- end -}}
     <polyline points="{{ $points }}" fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
     <polyline points="{{ $points }}" fill="none" stroke="#cc0f35" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
