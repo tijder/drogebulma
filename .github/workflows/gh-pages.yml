@@ -27,7 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # min_version van het thema is 0.158.0; extended is nodig voor de assetpijplijn.
-      HUGO_VERSION: 0.162.1
+      # Houd dit gelijk aan .github/workflows/ci.yml.
+      HUGO_VERSION: 0.170.0
+      # Vaste cachemap, zodat de op build-time opgehaalde OSM-kaarttegels (en de
+      # verwerkte afbeeldingen) tussen runs bewaard blijven — zie de cache-stap.
+      HUGO_CACHEDIR: ${{ github.workspace }}/.hugo_cache
     steps:
       - name: Install Hugo CLI (extended)
         run: |
@@ -41,6 +45,17 @@ jobs:
           # Het exampleSite/themes/drogebulma is een symlink naar de repo-root;
           # submodules zijn niet nodig, maar volledige history helpt .GitInfo/.Lastmod.
           fetch-depth: 0
+
+      # Zonder cache haalt elke push alle kaarttegels opnieuw op bij OpenStreetMap,
+      # precies het bulkgebruik dat hun tegelbeleid blokkeert (403). Een cache is
+      # onveranderlijk per key, dus elke run schrijft een nieuwe en herstelt de laatste.
+      - name: Restore Hugo cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HUGO_CACHEDIR }}
+          key: hugo-cache-${{ github.run_id }}
+          restore-keys: |
+            hugo-cache-
 
       - name: Setup Pages
         id: pages

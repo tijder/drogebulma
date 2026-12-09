@@ -1,0 +1,65 @@
+# Controleert elke pull request: de iconenlijst is compleet en de exampleSite bouwt
+# zonder waarschuwingen. Publiceren gebeurt alleen vanuit gh-pages.yml (push naar main).
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Houd dit gelijk aan .github/workflows/gh-pages.yml.
+      HUGO_VERSION: 0.170.0
+      HUGO_CACHEDIR: ${{ github.workspace }}/.hugo_cache
+    steps:
+      - name: Install Hugo CLI (extended)
+        run: |
+          wget -O /tmp/hugo.deb \
+            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          sudo dpkg -i /tmp/hugo.deb
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Elk icoon dat een template gebruikt moet in de subset-lijst staan
+      # (layouts/_partials/head/icons.html), anders ontbreekt het op de site.
+      - name: Check icon subset list
+        run: .github/scripts/check-icons.sh
+
+      # Alleen herstellen: de cache met OSM-kaarttegels wordt door gh-pages.yml gevuld.
+      - name: Restore Hugo cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.HUGO_CACHEDIR }}
+          key: hugo-cache-${{ github.run_id }}
+          restore-keys: |
+            hugo-cache-
+
+      - name: Build exampleSite
+        env:
+          HUGO_ENVIRONMENT: production
+          TZ: Europe/Amsterdam
+        run: |
+          hugo --source exampleSite --minify --gc --printPathWarnings 2>&1 | tee /tmp/hugo.log
+
+      # Een waarschuwing is een regressie. Uitzondering: een kaarttegel die niet kon
+      # worden opgehaald (netwerk/OSM-beleid) — de kaart rendert dan zonder die tegel.
+      - name: Fail on build warnings
+        run: |
+          if grep -E '^(WARN|ERROR)' /tmp/hugo.log | grep -v 'tile fetch failed'; then
+            echo "::error::Hugo build produced warnings (see above)."
+            exit 1
+          fi
